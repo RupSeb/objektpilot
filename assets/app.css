@@ -582,3 +582,10 @@ button.link{background:none;border:0;padding:0;font:inherit;cursor:pointer}
 .ansprech.gross{padding:22px 24px;gap:26px;align-items:center;background:linear-gradient(100deg,var(--y-soft) 0,var(--surface) 62%)}
 .ansprech.gross .a-name{font-size:22px}
 @media (max-width:560px){.ansprech.gross{flex-direction:column;align-items:flex-start;gap:16px}.avatar.xl{width:88px;height:88px}}
+/* Kopierfelder in der Kanzlei-Prüfung */
+th.kp,td.kp{width:40px;padding-left:4px;padding-right:4px;text-align:center}
+.kopier{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.kopier:hover{border-color:var(--y-2);color:var(--ink)}
+.kopier:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.kopier.ok{background:var(--y);border-color:var(--y);color:#111}
+tr.kopiert td{background:color-mix(in srgb,var(--y) 14%,transparent)}

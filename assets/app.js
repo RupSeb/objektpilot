@@ -1328,6 +1328,21 @@
           '<div class="empty"><div class="ill" aria-hidden="true"></div><p class="muted">Hier ist gerade nichts.</p></div>') + (liste.length ? '<p class="tiny" style="margin-top:12px">Tastatur: <b class="mono">J</b> und <b class="mono">K</b> blättern, <b class="mono">Enter</b> öffnet den Fall.</p>' : '') + '</div></div>', 'Fälle');
     } catch (e) { fehler(e); }
   }
+  function kopierKnopf(betrag, zeile, mitVorzeichen) {
+    var n = Math.round(Number(betrag) || 0), wert = String(mitVorzeichen ? n : Math.abs(n));
+    return '<button class="kopier" type="button" data-act="kopieren" data-wert="' + wert + '" aria-label="Zeile ' + esc(zeile) + ' kopieren, ' + wert + ' Euro" title="' + wert + ' kopieren"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>';
+  }
+  async function kopieren(b) {
+    var wert = b.dataset.wert;
+    try { await navigator.clipboard.writeText(wert); }
+    catch (e) {
+      var t = document.createElement('textarea'); t.value = wert; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e2) { } t.remove();
+    }
+    document.querySelectorAll('.kopier.ok').forEach(function (x) { x.classList.remove('ok'); });
+    b.classList.add('ok'); var tr = b.closest('tr'); if (tr) tr.classList.add('kopiert');
+    toast(wert + ' kopiert');
+  }
   var K = { quittiert: [] };
   async function viewFall(id) {
     laden();
@@ -1344,8 +1359,8 @@
     var res = frei && A.pruefung && A.pruefung.ergebnis ? A.pruefung.ergebnis : r;
     var editierbar = a.status === 'in_pruefung' || a.status === 'rueckfrage';
     var zeilen = res ? res.zeilen.filter(function (l) { return (l.art === 'E' || l.art === 'W') && l.betrag; }).map(function (l) {
-      return '<tr><td class="zl">' + esc(l.zeile) + '</td><td>' + esc(l.feld) + '<div class="rw">' + esc(l.rechenweg || '') + '</div></td><td class="small muted">' + esc(l.quelle || '') + '</td><td class="r">' + (l.art === 'W' ? '−' : '') + nf0.format(l.betrag) + ' €</td></tr>';
-    }).join('') + '<tr class="sum"><td class="zl">85</td><td>Einkünfte aus Vermietung</td><td></td><td class="r">' + nf0.format(res.summen.ueberschuss) + ' €</td></tr>' : '';
+      return '<tr><td class="zl">' + esc(l.zeile) + '</td><td>' + esc(l.feld) + '<div class="rw">' + esc(l.rechenweg || '') + '</div></td><td class="small muted">' + esc(l.quelle || '') + '</td><td class="r">' + (l.art === 'W' ? '−' : '') + nf0.format(l.betrag) + ' €</td><td class="kp">' + kopierKnopf(l.betrag, l.zeile) + '</td></tr>';
+    }).join('') + '<tr class="sum"><td class="zl">85</td><td>Einkünfte aus Vermietung</td><td></td><td class="r">' + nf0.format(res.summen.ueberschuss) + ' €</td><td class="kp">' + kopierKnopf(res.summen.ueberschuss, '85', true) + '</td></tr>' : '';
     var hinweise = res ? res.hinweise.filter(function (h) { return h.ampel !== 'ok' || true; }).map(function (h) {
       var q_ = K.quittiert.indexOf(h.id) >= 0;
       return '<div class="hint ' + h.ampel + '"><b>' + esc(h.titel) + '</b><span>' + esc(h.text) + '</span>' + (h.rechtsgrundlage ? '<span class="rg">' + esc(h.rechtsgrundlage) + '</span>' : '') +
@@ -1359,7 +1374,7 @@
     mount('<div class="wrap stack"><a class="link small" href="#/kanzlei">← Alle Fälle</a>' +
       '<div class="row" style="align-items:flex-end"><div class="stack-s"><span class="eyebrow">' + esc(a.nummer) + ', Anlage V ' + a.vz + '</span><h1 class="title">' + esc(a.kaeufer_name) + '</h1><span class="muted">' + esc(a.objekt_bezeichnung) + '</span></div><span class="spacer"></span>' + statusChip(a.status) + (a.status === 'in_pruefung' ? '<span class="timer" id="timer">Prüfzeit ' + mmss((A.pruefung && A.pruefung.pruefzeit_sek) || 0) + '</span>' : '') + '</div>' +
       '<div class="split"><div class="stack">' +
-      '<section class="card pad stack"><h2 class="h3">Anlage V ' + a.vz + (frei ? ', freigegeben' : ', Entwurf') + '</h2><div class="tw"><table><thead><tr><th>Zeile</th><th>Position und Rechenweg</th><th>Quelle</th><th class="r">Betrag</th></tr></thead><tbody>' + zeilen + '</tbody></table></div>' +
+      '<section class="card pad stack"><h2 class="h3">Anlage V ' + a.vz + (frei ? ', freigegeben' : ', Entwurf') + '</h2><div class="tw"><table><thead><tr><th>Zeile</th><th>Position und Rechenweg</th><th>Quelle</th><th class="r">Betrag</th><th class="kp"><span class="sr">Kopieren</span></th></tr></thead><tbody>' + zeilen + '</tbody></table></div><p class="tiny">Mit dem Kopierknopf landet der Betrag in vollen Euro in der Zwischenablage. Einnahmen und Werbungskosten kommen ohne Vorzeichen, ein Verlust in Zeile 85 mit Minus.</p>' +
       (res && res.freibetrag && res.freibetrag.freibetrag ? '<p class="small">Freibetrag ' + res.freibetrag.jahr + ': <b>' + eur(res.freibetrag.freibetrag) + '</b>' + (res.freibetrag.steuerwirkungMonat ? ', Wirkung rund ' + eur(res.freibetrag.steuerwirkungMonat) + ' im Monat' : '') + '</p>' : '') + '</section>' +
       korr + rndPruefHtml(res, editierbar) +
       (get(A.daten, 'eingabe.konto.bewegungen') ? '<section class="card pad stack"><h2 class="h3">Kontoauszug</h2><div id="kontoBox">' + kontoHtml(editierbar, false) + '</div></section>' : '') +
@@ -1581,6 +1596,7 @@
         q(await sb.from('dokument').delete().eq('id', b.dataset.id)); await sb.storage.from('unterlagen').remove([b.dataset.pfad]); toast('Gelöscht'); viewAbschnitt(A.akte.id, 'unterlagen'); return;
       }
       if (act === 'pdf') { pdfLaden(); return; }
+      if (act === 'kopieren') { kopieren(b); return; }
       if (act === 'auslesen') { var dk = A.docs.filter(function (d) { return d.id === b.dataset.id; })[0]; if (dk) auslesen(dk.id, dk.typ, dk.dateiname); return; }
       if (act === 'ocrZu') { ocrSchliessen(); return; }
       if (act === 'ocrUebernehmen') { ocrUebernehmen(); return; }
