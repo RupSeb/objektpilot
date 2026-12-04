@@ -298,21 +298,21 @@
     var links = [];
     if (p.rolle === 'kaeufer') links.push(['#/wohnungen', 'Meine Wohnungen']);
     if (p.rolle === 'vertrieb') { links.push(['#/vertrieb', 'Käufer']); links.push(['#/vertrieb/neu', 'Übergeben']); links.push(['#/rechner', 'Rechner']); }
-    if (p.rolle === 'kanzlei') links.push(['#/kanzlei', 'Fälle']);
+    if (p.rolle === 'kanzlei') { links.push(['#/kanzlei', 'Fälle']); links.push(['#/kanzlei/neu', 'Mandant einladen']); }
     if (p.rolle === 'admin' || S.verwaltung) links.push(['#/admin', 'Verwaltung']);
-    n.innerHTML = links.map(function (l) { return '<a href="' + l[0] + '"' + (h === l[0] || (l[0] !== '#/' && h.indexOf(l[0]) === 0 && !(l[0] === '#/vertrieb' && h === '#/vertrieb/neu')) ? ' aria-current="page"' : '') + '>' + l[1] + '</a>'; }).join('') +
+    n.innerHTML = links.map(function (l) { return '<a href="' + l[0] + '"' + (h === l[0] || (l[0] !== '#/' && h.indexOf(l[0]) === 0 && !(l[0] === '#/vertrieb' && h === '#/vertrieb/neu') && !(l[0] === '#/kanzlei' && h === '#/kanzlei/neu')) ? ' aria-current="page"' : '') + '>' + l[1] + '</a>'; }).join('') +
       '<span class="who" title="' + esc(p.email) + '">' + esc(p.name || p.email) + '</span><button type="button" data-act="abmelden">Abmelden</button>';
     var tr = testRolle();
     $('#kopfZusatz').textContent = tr ? 'Testansicht als ' + { kaeufer: 'Kunde', vertrieb: 'Vertrieb', kanzlei: 'Kanzlei' }[tr] : ({ kaeufer: 'Anlage V für Kapitalanleger', vertrieb: 'Für Vertriebe', kanzlei: 'Kanzlei', admin: 'Verwaltung' }[p.rolle] || '');
     var la = S.letzteAkte, tabs = {
       kaeufer: la ? [['#/akte/' + la, 'Übersicht', 'wohnung'], ['#/akte/' + la + '/unterlagen', 'Unterlagen', 'unterlagen'], ['#/wohnungen', 'Wohnungen', 'stapel'], ['#/konto', 'Konto', 'person']] : [['#/wohnungen', 'Wohnungen', 'stapel'], ['#/konto', 'Konto', 'person']],
       vertrieb: [['#/vertrieb', 'Käufer', 'liste'], ['#/vertrieb/neu', 'Übergeben', 'plus'], ['#/rechner', 'Rechner', 'finanzierung']].concat(S.verwaltung ? [['#/admin', 'Verwaltung', 'hausgeld']] : [], [['#/konto', 'Konto', 'person']]),
-      kanzlei: [['#/kanzlei', 'Fälle', 'liste']].concat(S.verwaltung ? [['#/admin', 'Verwaltung', 'hausgeld']] : [], [['#/konto', 'Konto', 'person']]),
+      kanzlei: [['#/kanzlei', 'Fälle', 'liste'], ['#/kanzlei/neu', 'Einladen', 'plus']].concat(S.verwaltung ? [['#/admin', 'Verwaltung', 'hausgeld']] : [], [['#/konto', 'Konto', 'person']]),
       admin: [['#/admin', 'Verwaltung', 'hausgeld'], ['#/konto', 'Konto', 'person']]
     }[p.rolle] || [];
     if (tr === 'kaeufer') tabs = (la ? [['#/akte/' + la, 'Übersicht', 'wohnung'], ['#/akte/' + la + '/unterlagen', 'Unterlagen', 'unterlagen']] : []).concat([['#/wohnungen', 'Wohnungen', 'stapel'], ['#/admin', 'Verwaltung', 'hausgeld']]);
     if (tr === 'vertrieb') tabs = [['#/vertrieb', 'Käufer', 'liste'], ['#/vertrieb/neu', 'Übergeben', 'plus'], ['#/rechner', 'Rechner', 'finanzierung'], ['#/admin', 'Verwaltung', 'hausgeld']];
-    if (tr === 'kanzlei') tabs = [['#/kanzlei', 'Fälle', 'liste'], ['#/admin', 'Verwaltung', 'hausgeld']];
+    if (tr === 'kanzlei') tabs = [['#/kanzlei', 'Fälle', 'liste'], ['#/kanzlei/neu', 'Einladen', 'plus'], ['#/admin', 'Verwaltung', 'hausgeld']];
     var tb = $('#tabbar'); if (!tb) { tb = document.createElement('nav'); tb.id = 'tabbar'; tb.className = 'tabbar'; tb.setAttribute('aria-label', 'Schnellnavigation'); document.body.appendChild(tb); }
     var aktiv = tabs.map(function (t) { return h === t[0] ? 3 : h.indexOf(t[0] + '/') === 0 ? 2 : 0; }), best = Math.max.apply(null, aktiv.concat([0]));
     tb.innerHTML = tabs.map(function (t, j) { return '<a href="' + t[0] + '"' + (best && aktiv[j] === best ? ' aria-current="page"' : '') + '>' + ico(t[2]) + '<span>' + t[1] + '</span></a>'; }).join('');
@@ -430,7 +430,7 @@
     if (r === 'kaeufer' || (S.verwaltung && (h[0] === 'akte' || h[0] === 'wohnungen'))) { if (h[0] === 'akte' && h[1]) return h[2] === 'konto' ? viewKontoauszug(h[1]) : h[2] ? viewAbschnitt(h[1], h[2], h[3]) : viewAkte(h[1]); return viewKaeuferStart(); }
     if (h[0] === 'rechner' && (r === 'vertrieb' || S.verwaltung)) return viewVorabrechnung();
     if (r === 'vertrieb' || (S.verwaltung && h[0] === 'vertrieb')) { if (h[0] === 'vertrieb' && h[1] === 'neu') return viewVertriebNeu(); return viewVertrieb(); }
-    if (r === 'kanzlei' || (S.verwaltung && h[0] === 'kanzlei')) { if (h[0] === 'kanzlei' && h[1]) return viewFall(h[1]); return viewKanzlei(); }
+    if (r === 'kanzlei' || (S.verwaltung && h[0] === 'kanzlei')) { if (h[0] === 'kanzlei' && h[1] === 'neu') return viewVertriebNeu('kanzlei'); if (h[0] === 'kanzlei' && h[1] === 'datev') return viewDatev(); if (h[0] === 'kanzlei' && h[1]) return viewFall(h[1]); return viewKanzlei(); }
     if (r === 'admin') return viewAdmin();
   }
 
@@ -478,6 +478,10 @@
     A.akte = q(r[0]); if (!A.akte) throw new Error('Diese Akte gibt es nicht oder Sie haben keinen Zugriff.');
     A.daten = q(r[1]) || { akte_id: id, eingabe: {}, stammdaten: {}, fallcheck: {}, erledigt: {}, vom_vertrieb: {} };
     A.docs = q(r[2]) || []; A.msgs = q(r[3]) || []; A.pruefung = q(r[4]); A.mandat = q(r[5]);
+    A.vorschlag = null;
+    if (['eingeladen', 'in_erfassung'].indexOf(A.akte.status) >= 0 && A.akte.kaeufer_id === S.session.user.id) {
+      try { var vs = await sb.rpc('kanzlei_vorschlag', { p_akte: id }); if (!vs.error) A.vorschlag = vs.data; } catch (e) { }
+    }
   }
   function kernEingabe(daten, vz, quittiert) {
     var e = clone(daten.eingabe);
@@ -1209,6 +1213,9 @@
   function auftragHtml() {
     var r = rechne(A.daten, A.akte.vz, []), c = A.daten.fallcheck || {}, sf = sonderfall(c);
     var kanzleien = S.orgs.filter(function (o) { return o.typ === 'kanzlei' && o.aktiv && (!o.intern || S.verwaltung); });
+    var eigeneK = A.akte.quelle === 'kanzlei' && A.akte.kanzlei_id;
+    if (eigeneK) kanzleien = kanzleien.filter(function (o) { return o.id === A.akte.kanzlei_id; });
+    if (!A.daten._wahl && A.vorschlag && kanzleien.some(function (o) { return o.id === A.vorschlag; })) A.daten._wahl = A.vorschlag;
     var uebJahr = parseInt(String(get(A.daten, 'eingabe.erwerb.uebergang') || '').slice(0, 4), 10);
     var kaufjahr = uebJahr === A.akte.vz;
     var preis = function (o) { return kaufjahr ? (o.preis_kaufjahr || 349) : (o.preis_folgejahr || 249); };
@@ -1217,13 +1224,13 @@
       '<div class="kpis"><div class="kpi card"><strong class="num">' + eur(r.summen.einnahmen) + '</strong><span>Einnahmen ' + A.akte.vz + '</span></div><div class="kpi card"><strong class="num">' + eur(r.summen.werbungskosten) + '</strong><span>Werbungskosten</span></div><div class="kpi card"><strong class="num">' + eur(r.summen.ueberschuss) + '</strong><span>Ergebnis</span></div></div>' +
       (r.freibetrag && r.freibetrag.steuerwirkungMonat ? '<p class="small">Mit Freibetrag ab ' + r.freibetrag.jahr + ' voraussichtlich rund <b>' + eur(r.freibetrag.steuerwirkungMonat) + ' mehr netto im Monat</b>.</p>' : '') +
       r.hinweise.filter(function (h) { return h.id === 'P10c'; }).map(function (h) { return '<div class="note info"><span><b>' + esc(h.titel) + '</b>' + esc(h.text) + ' Die Kanzlei kann Ihnen dazu ein Angebot machen.</span></div>'; }).join('') + '</section>' : '';
-    var opts = kanzleien.map(function (o) { return '<button type="button" class="opt mit-person" data-act="wahl" data-v="' + o.id + '" aria-pressed="' + (w === o.id) + '"><i class="dot" aria-hidden="true"></i>' + avatarHtml(o) + '<span><b>' + esc(o.name) + '</b>' + (o.kontakt_name ? '<span class="o-person">' + esc(o.kontakt_name + (o.kontakt_titel ? ', ' + o.kontakt_titel : '')) + '</span>' : '') + '<span>' + (sf ? 'Prüft Ihren Fall und macht Ihnen ein Angebot' : 'Prüft und gibt frei. Festpreis ' + eur2(preis(o)) + ' inkl. 19% USt, Rückfragen inklusive') + '</span></span></button>'; }).join('') +
-      '<button type="button" class="opt" data-act="wahl" data-v="eigen" aria-pressed="' + (w === 'eigen') + '"><i class="dot" aria-hidden="true"></i><span><b>Mein eigener Steuerberater</b><span>Sie bekommen die vorbereitete Anlage V und alle Unterlagen als Datenpaket</span></span></button>';
+    var opts = kanzleien.map(function (o) { return '<button type="button" class="opt mit-person" data-act="wahl" data-v="' + o.id + '" aria-pressed="' + (w === o.id) + '"><i class="dot" aria-hidden="true"></i>' + avatarHtml(o) + '<span><b>' + esc(o.name) + (o.id === A.vorschlag && !eigeneK ? ' <span class="chip c-gold vorschlag">Vorgeschlagen</span>' : '') + '</b>' + (o.kontakt_name ? '<span class="o-person">' + esc(o.kontakt_name + (o.kontakt_titel ? ', ' + o.kontakt_titel : '')) + '</span>' : '') + '<span>' + (sf ? 'Prüft Ihren Fall und macht Ihnen ein Angebot' : 'Prüft und gibt frei. Festpreis ' + eur2(preis(o)) + ' inkl. 19% USt, Rückfragen inklusive') + '</span></span></button>'; }).join('') +
+      (eigeneK ? '' : '<button type="button" class="opt" data-act="wahl" data-v="eigen" aria-pressed="' + (w === 'eigen') + '"><i class="dot" aria-hidden="true"></i><span><b>Mein eigener Steuerberater</b><span>Sie bekommen die vorbereitete Anlage V und alle Unterlagen als Datenpaket</span></span></button>');
     var gew = kanzleien.filter(function (o) { return o.id === w; })[0];
     var mandatText = gew ? 'Ich beauftrage ' + gew.name + ' mit der Prüfung und Erstellung der Anlage V für die Wohnung ' + A.akte.objekt_bezeichnung + ' für das Steuerjahr ' + A.akte.vz + ' auf Grundlage meiner Angaben und Unterlagen. ' +
       (sf ? 'Die Kanzlei macht mir zuerst ein Angebot. Ein Auftrag kommt erst zustande, wenn ich das Angebot annehme.' : 'Vergütung: Festpreis ' + eur2(preis(gew)) + ' einschließlich 19% Umsatzsteuer, abweichend von der gesetzlichen Vergütung nach der Steuerberatervergütungsverordnung (Vergütungsvereinbarung in Textform nach § 4 StBVV). Rückfragen der Kanzlei zur Anlage V sind enthalten. Nicht enthalten sind die Einkommensteuererklärung und die Übermittlung an das Finanzamt. Die Rechnung stellt die Kanzlei direkt an mich.') : '';
     return '<div class="stack">' + vorschau +
-      '<fieldset class="stack-s" style="border:0;padding:0;margin:0"><legend class="h3" style="margin-bottom:8px">Wer soll Ihre Anlage V prüfen?</legend><p class="small muted" style="margin-bottom:8px">Sie wählen frei. Ihr Vertrieb erfährt nicht, wen Sie wählen.</p>' + opts + '</fieldset>' +
+      '<fieldset class="stack-s" style="border:0;padding:0;margin:0"><legend class="h3" style="margin-bottom:8px">Wer soll Ihre Anlage V prüfen?</legend><p class="small muted" style="margin-bottom:8px">' + (eigeneK ? 'Ihre Kanzlei hat Sie zu Wohnnetto eingeladen und prüft Ihre Anlage V.' : A.vorschlag ? 'Wir haben Ihnen eine Kanzlei vorgeschlagen. Sie können frei wechseln' + (A.akte.vertrieb_id ? ', und Ihr Vertrieb erfährt nicht, wen Sie wählen.' : '.') : 'Sie wählen frei.' + (A.akte.vertrieb_id ? ' Ihr Vertrieb erfährt nicht, wen Sie wählen.' : '')) + '</p>' + opts + '</fieldset>' +
       (w ? '<div class="card pad stack">' +
         (w === 'eigen' ? '<label class="check"><input type="checkbox" id="c1"> <span>Ich möchte die vorbereitete Anlage V und meine Unterlagen als Datenpaket für meinen Steuerberater.</span></label>' :
           '<details class="help" open><summary>Auftrag und Vergütung</summary><p>' + esc(mandatText) + '</p></details><label class="check"><input type="checkbox" id="c1"> <span>' + (sf ? 'Ich bitte um ein Angebot zu den genannten Bedingungen.' : 'Ich erteile den Auftrag zu diesen Bedingungen.') + '</span></label>') +
@@ -1275,24 +1282,26 @@
     return '<section class="card ansprech gross" aria-label="Ihr Ansprechpartner"><img class="avatar xl" src="' + esc(p.bild) + '" alt="' + esc(p.name) + '" loading="lazy" decoding="async"><div class="stack-s"><span class="eyebrow">Ihr Ansprechpartner im Pilotprogramm</span><b class="a-name">' + esc(p.name) + '</b><span class="a-rolle">' + esc(p.titel + ', ' + p.firma) + '</span><p class="small muted" style="max-width:52ch">Fragen zum Ablauf, zur Übergabe Ihrer Käufer oder zum Rechner beantwortet Ihnen ' + esc(p.name) + ' persönlich.</p><div class="row"><a class="btn sec sm" href="mailto:' + esc(p.mail) + '?subject=' + encodeURIComponent('Wohnnetto Pilotprogramm') + '">E-Mail schreiben</a></div></div></section>';
   }
   var VNEU = { eingabe: {}, files: [] };
-  function viewVertriebNeu() {
+  function viewVertriebNeu(modus) {
+    var kz = modus === 'kanzlei';
     VNEU = { eingabe: { erwerb: { afaMethode: 'linear' } }, files: [] };
     var jahr = new Date().getFullYear();
     var kauf = F.wohnung.filter(function (f) { return !f.neubau && !f.bestand && ['eingabe.objekt.adresse', 'eingabe.erwerb.afaMethode'].indexOf(f.p) < 0; });
     var mk = function (f) { var g = Object.assign({}, f, { req: f.req && /kaufpreis|uebergang|kaufvertrag/.test(f.p) ? 1 : 0, p: f.p }); return feldHtml(g, { eingabe: VNEU.eingabe }, null, 'v' + f.p.replace(/\W/g, '_')); };
-    mount('<div class="wrap narrow stack"><a class="link small" href="#/vertrieb">← Ihre Käufer</a>' + kopfBild('uebergabe', '<span class="eyebrow">Übergabe</span><h1 class="title">Käufer übergeben</h1>', 'schritt') + '<p class="lead">Was Sie hier eintragen, muss Ihr Käufer nicht mehr suchen. Alles außer Name, E-Mail und Wohnung ist freiwillig.</p>' +
-      '<form class="stack" id="fUeb" novalidate>' +
-      '<section class="card pad stack"><h2 class="h3">Käufer</h2><div class="grid2">' +
+    mount('<div class="wrap narrow stack"><a class="link small" href="' + (kz ? '#/kanzlei">← Alle Fälle' : '#/vertrieb">← Ihre Käufer') + '</a>' + kopfBild('uebergabe', kz ? '<span class="eyebrow">Bestandsmandat</span><h1 class="title">Mandant einladen</h1>' : '<span class="eyebrow">Übergabe</span><h1 class="title">Käufer übergeben</h1>', 'schritt') +
+      '<p class="lead">' + (kz ? 'Tragen Sie ein, was Sie aus der Vorjahreserklärung schon kennen. Ihr Mandant pflegt den Rest im Laufe des Jahres, und am Ende liegt die Anlage V zur Prüfung bei Ihnen. Alles außer Name, E-Mail und Wohnung ist freiwillig.' : 'Was Sie hier eintragen, muss Ihr Käufer nicht mehr suchen. Alles außer Name, E-Mail und Wohnung ist freiwillig.') + '</p>' +
+      '<form class="stack" id="fUeb" data-modus="' + (kz ? 'kanzlei' : 'vertrieb') + '" novalidate>' +
+      '<section class="card pad stack"><h2 class="h3">' + (kz ? 'Mandant' : 'Käufer') + '</h2><div class="grid2">' +
       '<div class="field"><label for="u_name">Name</label><div class="inp"><input id="u_name" required autocomplete="off"></div><span class="errmsg"></span></div>' +
       '<div class="field"><label for="u_mail">E-Mail</label><div class="inp"><input id="u_mail" type="email" inputmode="email" required autocomplete="off"></div><span class="errmsg"></span></div></div>' +
       '<div class="grid2"><div class="field"><label for="u_obj">Wohnung</label><div class="inp"><input id="u_obj" required placeholder="Leipzig, Musterstraße 12, WE 7"></div><span class="errmsg"></span></div>' +
       '<div class="field"><label for="u_vz">Steuerjahr</label><div class="inp"><select id="u_vz">' + [jahr - 1, jahr, jahr + 1].map(function (y) { return '<option' + (y === jahr ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select></div></div></div></section>' +
       '<section class="card pad stack"><h2 class="h3">Kauf</h2>' + kauf.map(mk).join('') + feldHtml(Object.assign({}, F.wohnung[11]), { eingabe: VNEU.eingabe }, null, 'v_afa') + '</section>' +
       '<section class="card pad stack"><h2 class="h3">Miete und Finanzierung</h2><div class="grid2">' + [F.miete[0], F.miete[1], F.finanzierung[0], F.finanzierung[1]].map(function (f) { return feldHtml(Object.assign({}, f, { req: 0 }), { eingabe: VNEU.eingabe }, null, 'v' + f.p.replace(/\W/g, '_')); }).join('') + '</div>' + feldHtml(Object.assign({}, F.finanzierung[4], { req: 0 }), { eingabe: VNEU.eingabe }, null, 'v_gb') + '</section>' +
-      '<section class="card pad stack"><h2 class="h3">Unterlagen</h2><p class="small muted">Kaufvertrag, Kaufpreisaufteilung, Mietvertrag, Darlehensvertrag. PDF, bis 20 MB je Datei.</p>' +
-      '<div class="drop" id="drop"><p class="small"><b>Dateien hierher ziehen</b> oder <label class="link" style="cursor:pointer">auswählen<input type="file" class="sr" id="u_files" accept="application/pdf,image/*" multiple></label></p></div><ul class="docs" id="u_list"></ul></section>' +
-      '<label class="check"><input type="checkbox" id="u_ok"> <span>Mein Käufer hat in die Weitergabe seiner Kaufunterlagen an Wohnnetto eingewilligt.</span></label>' +
-      '<div class="savebar"><div class="inner"><button class="btn" type="submit">Übergeben</button><a class="btn ghost" href="#/vertrieb">Abbrechen</a></div></div></form></div>', 'Käufer übergeben');
+      (kz ? '<p class="small muted">Unterlagen lädt Ihr Mandant nach der Anmeldung selbst hoch.</p>' : '<section class="card pad stack"><h2 class="h3">Unterlagen</h2><p class="small muted">Kaufvertrag, Kaufpreisaufteilung, Mietvertrag, Darlehensvertrag. PDF, bis 20 MB je Datei.</p>' +
+      '<div class="drop" id="drop"><p class="small"><b>Dateien hierher ziehen</b> oder <label class="link" style="cursor:pointer">auswählen<input type="file" class="sr" id="u_files" accept="application/pdf,image/*" multiple></label></p></div><ul class="docs" id="u_list"></ul></section>') +
+      '<label class="check"><input type="checkbox" id="u_ok"> <span>' + (kz ? 'Mein Mandant ist damit einverstanden, dass ich ihn zu Wohnnetto einlade und die bekannten Daten dort hinterlege.' : 'Mein Käufer hat in die Weitergabe seiner Kaufunterlagen an Wohnnetto eingewilligt.') + '</span></label>' +
+      '<div class="savebar"><div class="inner"><button class="btn" type="submit">' + (kz ? 'Einladen' : 'Übergeben') + '</button><a class="btn ghost" href="' + (kz ? '#/kanzlei' : '#/vertrieb') + '">Abbrechen</a></div></div></form></div>', kz ? 'Mandant einladen' : 'Käufer übergeben');
   }
   function vListe() {
     var ul = $('#u_list'); if (!ul) return;
@@ -1301,6 +1310,10 @@
     }).join('');
   }
   function rateTyp(n) { n = n.toLowerCase(); if (/kaufpreisauf|aufteilung/.test(n)) return 'kaufpreisaufteilung'; if (/kauf|notar.*vertrag|urkunde/.test(n)) return 'kaufvertrag'; if (/miet/.test(n)) return 'mietvertrag'; if (/darlehen|kredit|finanz/.test(n)) return 'darlehensvertrag'; if (/grundschuld/.test(n)) return 'notar_grundschuld'; if (/wirtschaftsplan|hausgeld/.test(n)) return 'wirtschaftsplan'; if (/zins/.test(n)) return 'zinsbescheinigung'; return 'sonstiges'; }
+  function kanzleiEinladungText(name, mail, kanzlei) {
+    var link = location.origin + location.pathname + '?mail=' + encodeURIComponent(mail);
+    return 'Hallo ' + name.split(' ')[0] + ',\n\nfür Ihre vermietete Wohnung nutzen wir ab sofort Wohnnetto. Dort tragen Sie Mieten, Hausgeld und Belege im Laufe des Jahres ein, und wir haben am Jahresende alles für Ihre Anlage V beisammen. Was wir aus dem Vorjahr kennen, haben wir schon hinterlegt.\n\nSo geht es los:\n1. Öffnen Sie ' + link + '\n2. Melden Sie sich mit dieser E-Mail-Adresse an, Sie bekommen einen Code.\n3. Prüfen und ergänzen Sie die Angaben.\n\nIhre Daten sehen nur Sie und wir.\n\nViele Grüße\n' + (kanzlei || '');
+  }
   function einladungText(name, mail) {
     var link = location.origin + location.pathname + '?mail=' + encodeURIComponent(mail);
     return 'Hallo ' + name.split(' ')[0] + ',\n\nherzlichen Glückwunsch zu Ihrer Wohnung. Damit die Steuerersparnis bei Ihnen ankommt, haben wir Ihre Kaufunterlagen an Wohnnetto übergeben. Dort ist Ihre Anlage V schon zum großen Teil vorbereitet, eine Steuerkanzlei prüft sie und gibt sie frei.\n\nSo geht es los:\n1. Öffnen Sie ' + link + '\n2. Melden Sie sich mit dieser E-Mail-Adresse an, Sie bekommen einen Code.\n3. Prüfen und ergänzen Sie Ihre Angaben, das dauert etwa zehn Minuten.\n\nIhre Steuerdaten sehen nur Sie und die Kanzlei, die Sie wählen.\n\nViele Grüße';
@@ -1320,12 +1333,17 @@
       var schnitt = fertig.length ? fertig.reduce(function (s, a) { return s + a.akte_pruefung.pruefzeit_sek; }, 0) / fertig.length : 0;
       var liste = akten.filter(function (a) { return gruppen[KTAB].indexOf(a.status) >= 0; });
       var org = meineOrg('kanzlei');
-      mount('<div class="wrap stack"><div class="stack-s"><span class="eyebrow">' + esc(org ? org.name : 'Kanzlei') + '</span><h1 class="title">Fälle</h1></div>' +
+      var einl = []; try { var er = await sb.rpc('kanzlei_einladungen'); if (!er.error) einl = er.data || []; } catch (x) { }
+      var EST = { eingeladen: ['Eingeladen', 'c-grey'], in_erfassung: ['Trägt ein', 'c-info'], beauftragt: ['Beauftragt', 'c-ok'], anders_entschieden: ['Anders entschieden', 'c-grey'] };
+      var einlHtml = einl.length ? '<section class="card pad stack" aria-labelledby="einlh"><h2 class="h3" id="einlh">Eingeladene Mandanten</h2><div class="tw"><table><thead><tr><th>Akte</th><th>Mandant</th><th>Wohnung</th><th>Jahr</th><th>Eingeladen</th><th>Stand</th></tr></thead><tbody>' +
+        einl.map(function (a) { var st = EST[a.status] || [a.status, 'c-grey']; return '<tr><td class="mono small">' + esc(a.nummer) + '</td><td><b>' + esc(a.kaeufer_name) + '</b><br><span class="tiny">' + esc(a.kaeufer_email) + '</span></td><td>' + esc(a.objekt_bezeichnung) + '</td><td class="num">' + a.vz + '</td><td class="small">' + dDE(a.created_at) + '</td><td><span class="chip ' + st[1] + '">' + st[0] + '</span></td></tr>'; }).join('') +
+        '</tbody></table></div><p class="tiny">Sobald Ihr Mandant beauftragt, steht der Fall oben unter „Zu prüfen“.</p></section>' : '';
+      mount('<div class="wrap stack"><div class="row" style="align-items:flex-end"><div class="stack-s"><span class="eyebrow">' + esc(org ? org.name : 'Kanzlei') + '</span><h1 class="title">Fälle</h1></div><span class="spacer"></span><a class="btn gold sm" href="#/kanzlei/neu">+ Mandant einladen</a><a class="btn ghost sm" href="#/kanzlei/datev">DATEV-Einstellungen</a></div>' +
         '<div class="kpis"><div class="card kpi dark"><strong>' + zahl('pruefen') + '</strong><span>warten auf Prüfung</span></div><div class="card kpi"><strong>' + zahl('rueckfrage') + '</strong><span>Rückfrage beim Käufer</span></div><div class="card kpi"><strong>' + zahl('fertig') + '</strong><span>freigegeben</span></div><div class="card kpi"><strong>' + (schnitt ? mmss(schnitt) : '0:00') + '</strong><span>Prüfzeit im Schnitt, Minuten</span></div></div>' +
         '<div class="card pad"><div class="tabs" role="tablist">' + [['pruefen', 'Zu prüfen'], ['rueckfrage', 'Rückfrage'], ['sonderfall', 'Sonderfälle'], ['fertig', 'Freigegeben']].map(function (t) { return '<button role="tab" type="button" data-act="ktab" data-v="' + t[0] + '" aria-selected="' + (KTAB === t[0]) + '">' + t[1] + ' <span class="muted">' + zahl(t[0]) + '</span></button>'; }).join('') + '</div>' +
         (liste.length ? '<div class="tw"><table><thead><tr><th>Akte</th><th>Käufer</th><th>Wohnung</th><th>Jahr</th><th>Seit</th><th class="r">Prüfzeit</th></tr></thead><tbody>' +
           liste.map(function (a) { return '<tr class="click" data-act="fallOeffnen" data-id="' + a.id + '" tabindex="0"><td class="mono small">' + esc(a.nummer) + '</td><td><b>' + esc(a.kaeufer_name) + '</b></td><td>' + esc(a.objekt_bezeichnung) + '</td><td class="num">' + a.vz + '</td><td class="small">' + dDE(a.updated_at) + '</td><td class="r mono small">' + (a.akte_pruefung && a.akte_pruefung.pruefzeit_sek ? mmss(a.akte_pruefung.pruefzeit_sek) : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' :
-          '<div class="empty"><div class="ill" aria-hidden="true"></div><p class="muted">Hier ist gerade nichts.</p></div>') + (liste.length ? '<p class="tiny" style="margin-top:12px">Tastatur: <b class="mono">J</b> und <b class="mono">K</b> blättern, <b class="mono">Enter</b> öffnet den Fall.</p>' : '') + '</div></div>', 'Fälle');
+          '<div class="empty"><div class="ill" aria-hidden="true"></div><p class="muted">Hier ist gerade nichts.</p></div>') + (liste.length ? '<p class="tiny" style="margin-top:12px">Tastatur: <b class="mono">J</b> und <b class="mono">K</b> blättern, <b class="mono">Enter</b> öffnet den Fall.</p>' : '') + '</div>' + einlHtml + '</div>', 'Fälle');
     } catch (e) { fehler(e); }
   }
   function kopierKnopf(betrag, zeile, mitVorzeichen) {
@@ -1342,6 +1360,69 @@
     document.querySelectorAll('.kopier.ok').forEach(function (x) { x.classList.remove('ok'); });
     b.classList.add('ok'); var tr = b.closest('tr'); if (tr) tr.classList.add('kopiert');
     toast(wert + ' kopiert');
+  }
+  /* ---------- DATEV ---------- */
+  var DATEV_ZEILEN = [['13', 'Mieteinnahmen Wohnung', 'E'], ['20', 'Umlagen', 'E'], ['21', 'Nachzahlungen und Erstattungen aus Nebenkosten', 'E'], ['25', 'Mieten für frühere Jahre, Kaution', 'E'], ['26', 'Garagen und Stellplätze', 'E'],
+    ['33', 'AfA Gebäude', 'W'], ['34', 'Sonderabschreibung § 7b', 'W'], ['42', 'AfA bewegliche Wirtschaftsgüter', 'W'], ['46', 'Schuldzinsen', 'W'], ['49', 'Geldbeschaffungskosten', 'W'], ['55', 'Erhaltungsaufwand, sofort abziehbar', 'W'],
+    ['58', 'Verteilte Erhaltung des Jahres', 'W'], ['60', 'Verteilte Erhaltung aus Vorjahren, Zeilen 60 bis 72', 'W'], ['73', 'Umgelegte Kosten', 'W'], ['76', 'Nicht umgelegte Kosten', 'W'], ['80', 'Sonstige Kosten', 'W']];
+  function datevSchluessel(z) { var n = parseInt(z, 10); return n >= 60 && n <= 72 ? '60' : String(z); }
+  function datevFeld(id, label, wert, attr, hinweis) {
+    return '<div class="field"><label for="' + id + '">' + label + '</label><div class="inp"><input id="' + id + '" value="' + esc(wert == null ? '' : wert) + '" ' + (attr || '') + '></div>' + (hinweis ? '<span class="tiny muted">' + hinweis + '</span>' : '') + '<span class="errmsg"></span></div>';
+  }
+  async function viewDatev() {
+    laden();
+    try {
+      var cfg = q(await sb.rpc('kanzlei_datev')) || {}, k = cfg.konten || {};
+      mount('<div class="wrap narrow stack"><a class="link small" href="#/kanzlei">← Alle Fälle</a><div class="stack-s"><span class="eyebrow">Export</span><h1 class="title">DATEV-Einstellungen</h1></div>' +
+        '<p class="lead">Nach der Freigabe lässt sich jeder Fall als Buchungsstapel für Kanzlei-Rechnungswesen herunterladen. Dafür braucht Wohnnetto Ihre Beraternummer und die Konten, auf die die Zeilen der Anlage V gebucht werden.</p>' +
+        '<div class="note warn"><span class="ic" aria-hidden="true">!</span><span><b>Vorläufiges Format</b>Wir gleichen die Datei noch mit einer Beispieldatei aus Ihrem Rechnungswesen ab. Lesen Sie den ersten Export bitte in einem Testmandanten ein.</span></div>' +
+        '<form class="stack" id="fDatev" novalidate><section class="card pad stack"><h2 class="h3">Kanzlei</h2><div class="grid2">' +
+        datevFeld('d_berater', 'Beraternummer', cfg.beraternummer, 'class="mono" inputmode="numeric" maxlength="7" autocomplete="off"') +
+        datevFeld('d_laenge', 'Sachkontenlänge', cfg.sachkontenlaenge || 4, 'class="mono" inputmode="numeric" maxlength="1"') +
+        datevFeld('d_gegen', 'Gegenkonto', cfg.gegenkonto, 'class="mono" inputmode="numeric" maxlength="9"', 'Gegen dieses Konto wird jede Zeile gebucht, zum Beispiel ein Verrechnungskonto.') +
+        datevFeld('d_skr', 'Kontenrahmen', cfg.skr, 'maxlength="12" placeholder="SKR 04"', 'Nur zur Information, wird nicht exportiert.') +
+        '</div></section><section class="card pad stack"><h2 class="h3">Konten je Zeile der Anlage V</h2><div class="tw"><table><thead><tr><th>Zeile</th><th>Eintrag</th><th class="r">Konto</th></tr></thead><tbody>' +
+        DATEV_ZEILEN.map(function (z) { return '<tr><td class="zl">' + z[0] + '</td><td>' + esc(z[1]) + '<div class="tiny muted">' + (z[2] === 'E' ? 'Einnahme, Haben' : 'Werbungskosten, Soll') + '</div></td><td class="r"><div class="inp" style="max-width:120px;margin-left:auto"><input class="mono" data-konto="' + z[0] + '" value="' + esc(k[z[0]] || '') + '" inputmode="numeric" maxlength="9" aria-label="Konto für Zeile ' + z[0] + '"></div></td></tr>'; }).join('') +
+        '</tbody></table></div><p class="tiny">Zeilen ohne Betrag bleiben beim Export einfach weg. Fehlt ein Konto für eine Zeile mit Betrag, weist der Export darauf hin.</p></section>' +
+        '<div class="savebar"><div class="inner"><button class="btn" type="submit">Speichern</button><a class="btn ghost" href="#/kanzlei">Zurück</a></div></div></form></div>', 'DATEV-Einstellungen');
+    } catch (e) { fehler(e); }
+  }
+  function cp1252(str) {
+    var map = { '€': 0x80, '‚': 0x82, '„': 0x84, '…': 0x85, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '–': 0x96, '—': 0x97, '−': 0x2D }, out = new Uint8Array(str.length);
+    for (var i = 0; i < str.length; i++) { var c = str.charCodeAt(i); out[i] = c < 256 ? c : (map[str[i]] != null ? map[str[i]] : 0x3F); }
+    return out;
+  }
+  function datevDatei(r, cfg, mandant, a) {
+    var jetzt = new Date(), pad = function (n, l) { return String(n).padStart(l || 2, '0'); };
+    var erzeugt = '' + jetzt.getFullYear() + pad(jetzt.getMonth() + 1) + pad(jetzt.getDate()) + pad(jetzt.getHours()) + pad(jetzt.getMinutes()) + pad(jetzt.getSeconds()) + pad(jetzt.getMilliseconds(), 3);
+    var t = function (x) { return '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"'; };
+    var k = cfg.konten || {};
+    var kopf = ['"EXTF"', 700, 21, '"Buchungsstapel"', 13, erzeugt, '', '"WN"', '"Wohnnetto"', '""', cfg.beraternummer, mandant, a.vz + '0101', cfg.sachkontenlaenge || 4, a.vz + '0101', a.vz + '1231', t(('Anlage V ' + a.nummer).slice(0, 30)), '""', 1, 0, 0, '"EUR"', '', '""', '', '', '""', '""', '', '', '""'];
+    var spalten = ['Umsatz (ohne Soll/Haben-Kz)', 'Soll/Haben-Kennzeichen', 'WKZ Umsatz', 'Kurs', 'Basis-Umsatz', 'WKZ Basis-Umsatz', 'Konto', 'Gegenkonto (ohne BU-Schlüssel)', 'BU-Schlüssel', 'Belegdatum', 'Belegfeld 1', 'Belegfeld 2', 'Skonto', 'Buchungstext'];
+    var zeilen = r.zeilen.filter(function (l) { return (l.art === 'E' || l.art === 'W') && l.betrag; }).map(function (l) {
+      return [Math.abs(Number(l.betrag)).toFixed(2).replace('.', ','), t(l.art === 'E' ? 'H' : 'S'), t('EUR'), '', '', '', k[datevSchluessel(l.zeile)], cfg.gegenkonto, '', '3112', t(a.nummer), '', '', t(('Zeile ' + l.zeile + ' ' + l.feld).slice(0, 60))].join(';');
+    });
+    return [kopf.join(';'), spalten.join(';')].concat(zeilen).join('\r\n') + '\r\n';
+  }
+  async function datevExport() {
+    var r = PDF_STAND && PDF_STAND.r, a = A.akte; if (!r || !a) return;
+    var mandant = ($('#d_mandant') && $('#d_mandant').value || '').trim();
+    if (!/^\d{1,5}$/.test(mandant)) { toast('Bitte die Mandantennummer eintragen, bis zu fünf Ziffern.', true); if ($('#d_mandant')) $('#d_mandant').focus(); return; }
+    var cfg; try { cfg = q(await sb.rpc('kanzlei_datev')) || {}; } catch (e) { fehler(e); return; }
+    var k = cfg.konten || {};
+    var fehlt = r.zeilen.filter(function (l) { return (l.art === 'E' || l.art === 'W') && l.betrag && !k[datevSchluessel(l.zeile)]; }).map(function (l) { return l.zeile; });
+    if (!cfg.beraternummer || !cfg.gegenkonto || fehlt.length) { toast('Bitte erst die DATEV-Einstellungen ergänzen' + (fehlt.length ? ', es fehlt ein Konto für Zeile ' + fehlt.join(', ') : '') + '.', true); location.hash = '#/kanzlei/datev'; return; }
+    try { localStorage.setItem('wn_datev_mn_' + a.id, mandant); } catch (e) { }
+    var blob = new Blob([cp1252(datevDatei(r, cfg, mandant, a))], { type: 'text/csv' });
+    var url = URL.createObjectURL(blob), link = document.createElement('a');
+    link.href = url; link.download = 'EXTF_Buchungsstapel_' + a.nummer + '_' + a.vz + '.csv'; document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    toast('Buchungsstapel heruntergeladen');
+  }
+  function datevKarte() {
+    var mn = ''; try { mn = localStorage.getItem('wn_datev_mn_' + A.akte.id) || ''; } catch (e) { }
+    return '<section class="card pad stack" aria-labelledby="dvh"><h2 class="h3" id="dvh">DATEV-Export</h2><div class="row" style="align-items:flex-end"><div class="field" style="max-width:190px;margin:0"><label for="d_mandant">Mandantennummer</label><div class="inp"><input id="d_mandant" class="mono" inputmode="numeric" maxlength="5" value="' + esc(mn) + '" autocomplete="off"></div></div><button class="btn sec" type="button" data-act="datev">Buchungsstapel herunterladen</button></div>' +
+      '<p class="tiny">Beraternummer und Konten stehen in den <a class="link" href="#/kanzlei/datev">DATEV-Einstellungen</a>. Das Format ist vorläufig, lesen Sie den ersten Export bitte in einem Testmandanten ein.</p></section>';
   }
   var K = { quittiert: [] };
   async function viewFall(id) {
@@ -1387,6 +1468,7 @@
       '<section class="card pad stack"><h2 class="h3">Nachrichten</h2>' + (nachrichtenHtml(A.msgs, 'kanzlei') || '<p class="small muted">Noch keine Nachrichten.</p>') +
       (editierbar || a.status === 'sonderfall' ? '<form class="stack" id="fFrage"><div class="field"><label for="frage">' + (a.status === 'sonderfall' ? 'Nachricht oder Angebot an den Käufer' : 'Rückfrage an den Käufer') + '</label><textarea class="ta" id="frage" rows="3" required></textarea></div><button class="btn sec" type="submit"' + (a.status === 'rueckfrage' ? ' disabled' : '') + '>Senden</button></form>' : '') + '</section>' +
       (a.status === 'in_pruefung' ? '<div class="card pad stack"><button class="btn gold block" type="button" data-act="freigeben"' + (blockiert ? ' disabled' : '') + '>Anlage V freigeben</button>' + (blockiert ? '<p class="tiny">Erst alle roten Hinweise prüfen und abhaken.</p>' : '<p class="tiny">Der Käufer bekommt die Anlage V und die Zahlen für den Freibetrag. Ihre Freigabe wird mit Datum und Rechenstand gespeichert.</p>') + '</div>' : '') +
+      (frei && res ? datevKarte() : '') +
       (frei && A.pruefung ? '<div class="row"><button class="btn sec" type="button" data-act="pdf">PDF der Anlage V</button></div><div class="note ok"><span class="ic" aria-hidden="true">✓</span><span><b>Freigegeben am ' + dDE(A.pruefung.freigabe_am) + '</b>Prüfzeit ' + mmss(A.pruefung.pruefzeit_sek) + ' Minuten. Rechenkern ' + esc(A.pruefung.kern_version || '') + '.</span></div>' : '') +
       '</div></div></div>', a.kaeufer_name);
   }
@@ -1430,6 +1512,13 @@
     try {
       var r = await Promise.all([sb.from('organisation').select('*').order('typ'), sb.from('team_einladung').select('*').order('created_at', { ascending: false }), sb.rpc('admin_uebersicht'), sb.from('profil').select('email,name,rolle,organisation_id').neq('rolle', 'kaeufer')]);
       var orgs = q(r[0]), einl = q(r[1]), ueb = q(r[2]) || [], team = q(r[3]) || [];
+      var anfr = []; try { var ar = await sb.rpc('anfragen_liste'); if (!ar.error) anfr = ar.data || []; } catch (x) { }
+      var anfrNeu = anfr.filter(function (a) { return a.status === 'neu'; }).length;
+      var anfrHtml = '<section class="card pad stack" id="anfragen" aria-labelledby="anfh"><div class="row"><h2 class="h3" id="anfh">Anfragen von der Website</h2><span class="spacer"></span><span class="chip ' + (anfrNeu ? 'c-gold' : 'c-grey') + '">' + anfrNeu + ' neu</span></div>' +
+        (anfr.length ? '<ul class="docs">' + anfr.map(function (a) {
+          return '<li><span style="flex:1;min-width:0"><b class="small">' + esc(a.name) + (a.firma ? ', ' + esc(a.firma) : '') + '</b><br><span class="tiny"><a class="link" href="mailto:' + esc(a.email) + '">' + esc(a.email) + '</a>' + (a.telefon ? ', ' + esc(a.telefon) : '') + ', ' + dDE(a.created_at) + '</span>' + (a.nachricht ? '<br><span class="small">' + esc(a.nachricht) + '</span>' : '') + '</span>' +
+            '<div class="inp" style="width:150px"><select data-act="anfrStatus" data-id="' + a.id + '" aria-label="Stand der Anfrage von ' + esc(a.name) + '">' + [['neu', 'Neu'], ['in_arbeit', 'In Arbeit'], ['erledigt', 'Erledigt']].map(function (o) { return '<option value="' + o[0] + '"' + (a.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></li>';
+        }).join('') + '</ul>' : '<p class="small muted">Noch keine Anfragen. Das Formular steht auf der Landingpage im Abschnitt Kontakt.</p>') + '</section>';
       S.orgs = orgs;
       var oname = function (id) { var o = orgs.filter(function (x) { return x.id === id; })[0]; return o ? o.name : '–'; };
       var akten = ueb.filter(function (u) { return u.status; }).reduce(function (s, u) { return s + u.anzahl; }, 0);
@@ -1438,7 +1527,7 @@
       var probe = '<section class="hero"><span class="eyebrow">Ansichten ausprobieren</span><h2 class="h2" style="color:#fff">So sieht es für Ihre Kunden aus</h2>' +
         '<p class="small">Die Vorschau zeigt jede Ansicht mit Beispieldaten, gespeichert wird nichts. Mit „Selbst eingeben“ arbeiten Sie mit Ihrem eigenen Zugang in der jeweiligen Rolle und speichern echt. Dafür gibt es einen internen Testvertrieb und eine interne Testkanzlei, die Kunden nicht sehen.</p>' +
         '<div class="grid3">' + rollen.map(function (r) { return '<div class="stack-s" style="background:#222;border-radius:16px;padding:16px"><b style="color:var(--y)">' + r[1] + '</b><span class="small">' + r[2] + '</span><div class="row"><a class="btn sm" href="' + ({ kaeufer: '#/wohnungen', vertrieb: '#/vertrieb', kanzlei: '#/kanzlei' })[r[0]] + '">' + (r[0] === 'kanzlei' ? (S.profil.rolle === 'kanzlei' ? 'Meine Fälle' : 'Selbst prüfen') : 'Selbst eingeben') + '</a><a class="btn sec sm" href="?demo=' + r[0] + '#/" target="_blank" rel="noopener">Vorschau öffnen</a></div></div>'; }).join('') + '</div></section>';
-      mount('<div class="wrap stack"><div class="stack-s"><span class="eyebrow">Betrieb</span><h1 class="title">Verwaltung</h1><p class="muted">Hier legen Sie Vertriebe und Kanzleien an und laden Mitarbeiter ein. Steuerdaten sind hier nicht sichtbar.</p></div>' + probe +
+      mount('<div class="wrap stack"><div class="stack-s"><span class="eyebrow">Betrieb</span><h1 class="title">Verwaltung</h1><p class="muted">Hier legen Sie Vertriebe und Kanzleien an und laden Mitarbeiter ein. Steuerdaten sind hier nicht sichtbar.</p></div>' + anfrHtml + probe +
         '<div class="kpis"><div class="card kpi"><strong>' + orgs.filter(function (o) { return o.typ === 'vertrieb'; }).length + '</strong><span>Vertriebe</span></div><div class="card kpi"><strong>' + orgs.filter(function (o) { return o.typ === 'kanzlei'; }).length + '</strong><span>Kanzleien</span></div><div class="card kpi"><strong>' + team.length + '</strong><span>Teammitglieder</span></div></div>' +
         '<div class="split"><section class="card pad stack"><h2 class="h3">Organisationen</h2><div class="tw"><table><thead><tr><th>Name</th><th>Typ</th><th>Ort</th></tr></thead><tbody>' + orgs.map(function (o) { return '<tr><td><b>' + esc(o.name) + '</b></td><td>' + esc(o.typ) + '</td><td class="small">' + esc(o.anschrift || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
         '<form class="stack" id="fOrg"><h3 class="h3">Neue Organisation</h3><div class="grid2"><div class="field"><label for="o_name">Name</label><div class="inp"><input id="o_name" required></div></div><div class="field"><label for="o_typ">Typ</label><div class="inp"><select id="o_typ"><option value="vertrieb">Vertrieb</option><option value="kanzlei">Kanzlei</option><option value="hausverwaltung">Hausverwaltung</option></select></div></div></div><div class="field"><label for="o_ort">Anschrift oder Ort</label><div class="inp"><input id="o_ort"></div></div><button class="btn sec" type="submit">Anlegen</button></form></section>' +
@@ -1597,6 +1686,7 @@
       }
       if (act === 'pdf') { pdfLaden(); return; }
       if (act === 'kopieren') { kopieren(b); return; }
+      if (act === 'datev') { datevExport(); return; }
       if (act === 'auslesen') { var dk = A.docs.filter(function (d) { return d.id === b.dataset.id; })[0]; if (dk) auslesen(dk.id, dk.typ, dk.dateiname); return; }
       if (act === 'ocrZu') { ocrSchliessen(); return; }
       if (act === 'ocrUebernehmen') { ocrUebernehmen(); return; }
@@ -1659,6 +1749,7 @@
       }
       if (t.id === 'u_files') { Array.prototype.forEach.call(t.files, function (f) { VNEU.files.push({ file: f, typ: rateTyp(f.name) }); }); t.value = ''; vListe(); }
       if (t.matches('[data-act="vTyp"]')) VNEU.files[+t.dataset.i].typ = t.value;
+      if (t.matches('[data-act="anfrStatus"]')) sb.rpc('anfrage_status', { p_id: t.dataset.id, p_status: t.value }).then(function (x) { if (x.error) fehler(x.error); else toast('Gespeichert'); });
       if (t.matches('[data-act="rndPunkt"]')) { set(A.daten, 'eingabe.erwerb.rndPruefung.' + t.dataset.k, t.checked ? true : null); kontoKanzleiSpeichern(); }
       if (t.matches('[data-act="kontoDatei"]')) { var fl = Array.prototype.slice.call(t.files); t.value = ''; await kontoImport(fl); }
       var kx = get(A.daten || {}, 'eingabe.konto');
@@ -1740,10 +1831,20 @@
       if (f.id === 'fUeb') {
         var name = $('#u_name').value.trim(), mail2 = $('#u_mail').value.trim(), obj = $('#u_obj').value.trim(), fehl = [];
         if (!name) fehl.push('Name'); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail2)) fehl.push('E-Mail'); if (!obj) fehl.push('Wohnung');
-        if (!$('#u_ok').checked) fehl.push('Einwilligung des Käufers');
+        var kzM = f.dataset.modus === 'kanzlei';
+        if (!$('#u_ok').checked) fehl.push(kzM ? 'Einverständnis des Mandanten' : 'Einwilligung des Käufers');
         if (fehl.length) { toast('Bitte prüfen: ' + fehl.join(', '), true); return; }
-        var sbtn = f.querySelector('button[type="submit"]'); sbtn.disabled = true; sbtn.textContent = 'Wird übergeben …';
+        var sbtn = f.querySelector('button[type="submit"]'); sbtn.disabled = true; sbtn.textContent = kzM ? 'Wird angelegt …' : 'Wird übergeben …';
         var ein = clone(VNEU.eingabe); set(ein, 'objekt.adresse', obj);
+        if (kzM) {
+          q(await sb.rpc('kanzlei_mandant_einladen', { p_name: name, p_email: mail2, p_objekt: obj, p_vz: +$('#u_vz').value, p_eingabe: ein }));
+          var ko = meineOrg('kanzlei'), ktxt = kanzleiEinladungText(name, mail2, ko ? ko.name : '');
+          mount('<div class="wrap narrow stack"><div class="note ok"><span class="ic" aria-hidden="true">✓</span><span><b>' + esc(name) + ' ist angelegt</b>Jetzt nur noch die Einladung schicken, am besten aus Ihrem Kanzleipostfach.</span></div>' +
+            '<h1 class="h2">Einladung an ' + esc(name) + '</h1><textarea class="ta" id="einl" rows="14" readonly>' + esc(ktxt) + '</textarea>' +
+            '<div class="row"><button class="btn" type="button" id="kopieren">Text kopieren</button><a class="btn sec" href="mailto:' + encodeURIComponent(mail2) + '?subject=' + encodeURIComponent('Ihre Anlage V mit Wohnnetto') + '&body=' + encodeURIComponent(ktxt) + '">Im Mailprogramm öffnen</a><a class="btn ghost" href="#/kanzlei">Zu den Fällen</a></div></div>', 'Einladung');
+          $('#kopieren').onclick = function () { var ta = $('#einl'); (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).then(function () { toast('Kopiert'); }, function () { ta.select(); document.execCommand('copy'); toast('Kopiert'); }); };
+          return;
+        }
         var id = q(await sb.rpc('uebergabe_anlegen', { p_name: name, p_email: mail2, p_objekt: obj, p_vz: +$('#u_vz').value, p_eingabe: ein }));
         for (var i = 0; i < VNEU.files.length; i++) await hochladen([VNEU.files[i].file], VNEU.files[i].typ, 'vertrieb', id);
         var txt = einladungText(name, mail2);
@@ -1752,6 +1853,17 @@
           '<div class="row"><button class="btn" type="button" id="kopieren">Text kopieren</button><a class="btn sec" href="mailto:' + encodeURIComponent(mail2) + '?subject=' + encodeURIComponent('Ihre Anlage V zur neuen Wohnung') + '&body=' + encodeURIComponent(txt) + '">Im Mailprogramm öffnen</a><a class="btn ghost" href="#/vertrieb">Zur Übersicht</a></div></div>', 'Einladung');
         $('#kopieren').onclick = function () { var ta = $('#einl'); (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).then(function () { toast('Kopiert'); }, function () { ta.select(); document.execCommand('copy'); toast('Kopiert'); }); };
         return;
+      }
+      if (f.id === 'fDatev') {
+        var nur = function (id) { return ($(id).value || '').replace(/\s/g, ''); };
+        var konten = {}; Array.prototype.forEach.call(f.querySelectorAll('[data-konto]'), function (i) { var v = i.value.replace(/\s/g, ''); if (v) konten[i.dataset.konto] = v; });
+        var cfgN = { beraternummer: nur('#d_berater'), sachkontenlaenge: +nur('#d_laenge') || 4, gegenkonto: nur('#d_gegen'), skr: $('#d_skr').value.trim(), konten: konten };
+        var falsch = [];
+        if (cfgN.beraternummer && !/^\d{4,7}$/.test(cfgN.beraternummer)) falsch.push('Beraternummer');
+        if (cfgN.gegenkonto && !/^\d{4,9}$/.test(cfgN.gegenkonto)) falsch.push('Gegenkonto');
+        Object.keys(konten).forEach(function (z) { if (!/^\d{4,9}$/.test(konten[z])) falsch.push('Konto Zeile ' + z); });
+        if (falsch.length) { toast('Bitte prüfen: ' + falsch.join(', '), true); return; }
+        q(await sb.rpc('kanzlei_datev_speichern', { p_datev: cfgN })); toast('Gespeichert'); location.hash = '#/kanzlei'; return;
       }
       if (f.id === 'fOrg') { q(await sb.from('organisation').insert({ name: $('#o_name').value.trim(), typ: $('#o_typ').value, anschrift: $('#o_ort').value.trim() || null })); toast('Angelegt'); viewAdmin(); return; }
       if (f.id === 'fTeam') { q(await sb.from('team_einladung').upsert({ email: $('#t_mail').value.trim().toLowerCase(), name: $('#t_name').value.trim() || null, rolle: $('#t_rolle').value, organisation_id: $('#t_org').value })); toast('Eingeladen. Die Person meldet sich einfach mit ihrer E-Mail an.'); viewAdmin(); return; }

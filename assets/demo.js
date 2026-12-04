@@ -1,11 +1,13 @@
-/* Vorschau mit Beispieldaten. Aktiv nur mit ?demo=kaeufer|vertrieb|kanzlei in der Adresse.
+/* Vorschau mit Beispieldaten. Aktiv nur mit ?demo=kaeufer|vertrieb|kanzlei|hausverwaltung in der Adresse.
+   hausverwaltung zeigt die Kundenansicht im Design einer Partner-App (White Label).
    Ersetzt die Datenbankverbindung durch einen Speicher im Browser-Tab. Nichts wird an den Server geschickt. */
 (function () {
   'use strict';
-  var m = /[?&]demo=(kaeufer|vertrieb|kanzlei)\b/.exec(location.search);
+  var m = /[?&]demo=(kaeufer|vertrieb|kanzlei|hausverwaltung)\b/.exec(location.search);
   if (!m) return;
-  var ROLLE = m[1];
-  var KEY = 'op_demo_db_v2';
+  var WL = m[1] === 'hausverwaltung';
+  var ROLLE = WL ? 'kaeufer' : m[1];
+  var KEY = 'op_demo_db_v3';
   var jetzt = function () { return new Date().toISOString(); };
   var tage = function (n) { var d = new Date(); d.setDate(d.getDate() + n); return d.toISOString(); };
   var nid = function () { return 'd' + Math.random().toString(36).slice(2, 10); };
@@ -35,7 +37,7 @@
       akte: [], akte_daten: [], dokument: [], nachricht: [], akte_pruefung: [], mandat: [], team_einladung: []
     };
     function akte(id, nr, name, mail, kid, obj, status, kanzlei, daten, tageAlt) {
-      db.akte.push({ id: id, nummer: nr, vertrieb_id: 'v1', kaeufer_email: mail, kaeufer_name: name, kaeufer_id: kid, objekt_bezeichnung: obj, vz: 2026, status: status, wahl: kanzlei ? 'kanzlei' : null, kanzlei_id: kanzlei, status_an_vertrieb: true, created_at: tage(-tageAlt), updated_at: tage(-Math.max(0, tageAlt - 3)) });
+      db.akte.push({ id: id, nummer: nr, vertrieb_id: 'v1', quelle: 'vertrieb', kaeufer_email: mail, kaeufer_name: name, kaeufer_id: kid, objekt_bezeichnung: obj, vz: 2026, status: status, wahl: kanzlei ? 'kanzlei' : null, kanzlei_id: kanzlei, status_an_vertrieb: true, created_at: tage(-tageAlt), updated_at: tage(-Math.max(0, tageAlt - 3)) });
       db.akte_daten.push(Object.assign({ akte_id: id, vom_vertrieb: kopie(KAUF) }, daten));
       ['kaufvertrag', 'mietvertrag', 'darlehensvertrag'].forEach(function (t) { db.dokument.push({ id: nid(), akte_id: id, typ: t, dateiname: t[0].toUpperCase() + t.slice(1) + '.pdf', pfad: id + '/' + t + '.pdf', groesse: 120000, quelle: 'vertrieb', created_at: tage(-tageAlt) }); });
     }
@@ -52,6 +54,14 @@
     // Nur beim Vertrieb sichtbar
     akte('a-neu1', 'WN-2043', 'Lena Vogt', 'l.vogt@beispiel.de', null, 'Leipzig-Gohlis, Lindenthaler Straße 2, WE 4', 'eingeladen', null, { eingabe: kopie(KAUF), stammdaten: {}, fallcheck: {}, erledigt: {} }, 1);
     db.mandat.push({ id: nid(), akte_id: 'a-julia', vereinbart_am: tage(-15), verguetung_brutto: 349 });
+    // Bestandsmandant, von der Kanzlei eingeladen
+    akte('a-peter', 'WN-2029', 'Peter Lang', 'p.lang@beispiel.de', 'u-x5', 'Kassel, Wilhelmshöher Allee 88, WE 2', 'in_erfassung', null, { eingabe: kopie(KAUF), stammdaten: {}, fallcheck: {}, erledigt: { wohnung: true } }, 5);
+    var pl = db.akte[db.akte.length - 1]; pl.vertrieb_id = null; pl.quelle = 'kanzlei'; pl.kanzlei_id = 'k1'; pl.angelegt_von = 'u-kanzlei';
+    db.anfrage = [
+      { id: 'q1', name: 'Sabine Koch', firma: 'Koch Immobilienberatung', email: 's.koch@beispiel.de', telefon: '0171 0000000', nachricht: 'Wir verkaufen etwa 40 Wohnungen im Jahr und würden das gern einmal sehen.', status: 'neu', created_at: tage(-1) },
+      { id: 'q2', name: 'Jan Becker', firma: 'Becker Kapitalanlagen', email: 'j.becker@beispiel.de', telefon: null, nachricht: null, status: 'in_arbeit', created_at: tage(-4) }
+    ];
+    db.datev = {};
     return db;
   }
   var DB;
@@ -103,7 +113,7 @@
   var nr = 2050;
   function neueAkte(name, mail, kid, obj, vz, status, ein, vomVertrieb) {
     var id = nid();
-    DB.akte.push({ id: id, nummer: 'WN-' + (nr++), vertrieb_id: vomVertrieb ? meinOrg : null, kaeufer_email: mail, kaeufer_name: name, kaeufer_id: kid, objekt_bezeichnung: obj, vz: vz, status: status, wahl: null, kanzlei_id: null, status_an_vertrieb: false, created_at: jetzt(), updated_at: jetzt() });
+    DB.akte.push({ id: id, nummer: 'WN-' + (nr++), quelle: vomVertrieb ? 'vertrieb' : 'kaeufer', vertrieb_id: vomVertrieb ? meinOrg : null, kaeufer_email: mail, kaeufer_name: name, kaeufer_id: kid, objekt_bezeichnung: obj, vz: vz, status: status, wahl: null, kanzlei_id: null, status_an_vertrieb: false, created_at: jetzt(), updated_at: jetzt() });
     DB.akte_daten.push({ akte_id: id, eingabe: ein || {}, vom_vertrieb: vomVertrieb ? kopie(ein || {}) : {}, stammdaten: {}, fallcheck: {}, erledigt: {} });
     return id;
   }
@@ -130,7 +140,24 @@
     kanzlei_quittieren: function (p) { pruefung(p.p_akte).quittiert = p.p_quittiert; },
     kanzlei_rueckfrage: function (p) { DB.nachricht.push({ id: nid(), akte_id: p.p_akte, von_rolle: 'kanzlei', text: p.p_text, created_at: jetzt() }); var a = akteVon(p.p_akte); if (a.status !== 'sonderfall') a.status = 'rueckfrage'; },
     kanzlei_freigeben: function (p) { var x = pruefung(p.p_akte); x.ergebnis = p.p_ergebnis; x.kern_version = p.p_kern_version; x.quittiert = p.p_quittiert; x.freigabe_am = jetzt(); x.pruefzeit_sek = x.pruefzeit_sek || 420; akteVon(p.p_akte).status = 'freigegeben'; },
-    admin_uebersicht: function () { return []; }
+    admin_uebersicht: function () { return []; },
+    kanzlei_vorschlag: function (p) {
+      var a = akteVon(p.p_akte); if (a && a.quelle === 'kanzlei') return a.kanzlei_id;
+      var k = DB.organisation.filter(function (o) { return o.typ === 'kanzlei' && o.aktiv; });
+      k.sort(function (x, y) { var n = function (o) { return DB.akte.filter(function (b) { return b.kanzlei_id === o.id && b.wahl === 'kanzlei'; }).length; }; return n(x) - n(y); });
+      return k[0] ? k[0].id : null;
+    },
+    kanzlei_mandant_einladen: function (p) { var id = neueAkte(p.p_name, p.p_email, null, p.p_objekt, p.p_vz, 'eingeladen', p.p_eingabe, false); var a = akteVon(id); a.quelle = 'kanzlei'; a.kanzlei_id = meinOrg; a.angelegt_von = ICH.id; return id; },
+    kanzlei_einladungen: function () {
+      return DB.akte.filter(function (a) { return a.quelle === 'kanzlei' && (a.kanzlei_id === meinOrg || a.angelegt_von === ICH.id); }).map(function (a) {
+        var st = a.status === 'eingeladen' && !a.kaeufer_id ? 'eingeladen' : ['eingeladen', 'in_erfassung'].indexOf(a.status) >= 0 ? 'in_erfassung' : a.wahl === 'kanzlei' && a.kanzlei_id === meinOrg ? 'beauftragt' : 'anders_entschieden';
+        return { id: a.id, nummer: a.nummer, kaeufer_name: a.kaeufer_name, kaeufer_email: a.kaeufer_email, objekt_bezeichnung: a.objekt_bezeichnung, vz: a.vz, status: st, created_at: a.created_at };
+      }).reverse();
+    },
+    kanzlei_datev: function () { return DB.datev || {}; },
+    kanzlei_datev_speichern: function (p) { DB.datev = p.p_datev; },
+    anfragen_liste: function () { return DB.anfrage || []; },
+    anfrage_status: function (p) { (DB.anfrage || []).forEach(function (a) { if (a.id === p.p_id) a.status = p.p_status; }); }
   };
   function pruefung(id) { var x = DB.akte_pruefung.filter(function (r) { return r.akte_id === id; })[0]; if (!x) { x = { akte_id: id, quittiert: [], pruefzeit_sek: 0 }; DB.akte_pruefung.push(x); } return x; }
 
@@ -152,14 +179,52 @@
   window.supabase = { createClient: function () { return client; } };
 
   // Hinweisleiste oben
-  var NAMEN = { kaeufer: 'Kapitalanleger', vertrieb: 'Vertrieb', kanzlei: 'Kanzlei' };
+  var NAMEN = { kaeufer: 'Kapitalanleger', vertrieb: 'Vertrieb', kanzlei: 'Kanzlei', hausverwaltung: 'Hausverwaltung' };
+  var AKTIV = WL ? 'hausverwaltung' : ROLLE;
   function leiste() {
     var d = document.createElement('div'); d.className = 'demo-leiste'; d.setAttribute('role', 'note');
     d.innerHTML = '<b>Vorschau mit Beispieldaten</b><span class="demo-weg">Nichts wird gespeichert oder verschickt.</span><span class="demo-rollen">' +
-      ['kaeufer', 'vertrieb', 'kanzlei'].map(function (r) { return '<a href="?demo=' + r + '#/"' + (r === ROLLE ? ' aria-current="true"' : '') + '>' + NAMEN[r] + '</a>'; }).join('') + '</span>' +
+      ['kaeufer', 'vertrieb', 'kanzlei', 'hausverwaltung'].map(function (r) { return '<a href="?demo=' + r + '#/"' + (r === AKTIV ? ' aria-current="true"' : '') + '>' + NAMEN[r] + '</a>'; }).join('') + '</span>' +
       '<button type="button" id="demoReset">Zurücksetzen</button><a href="' + location.pathname + '#/admin">Beenden</a>';
     document.body.insertBefore(d, document.body.firstChild);
     document.getElementById('demoReset').onclick = function () { try { sessionStorage.removeItem(KEY); } catch (e) { } location.reload(); };
+    if (WL) partner();
+  }
+
+  // White Label: Kundenansicht im Design einer Hausverwaltungs-App
+  var FARBEN = [['#3CC8C8', 'Türkis'], ['#8BD46E', 'Grün'], ['#FF9F5A', 'Orange'], ['#7FB2FF', 'Blau']];
+  function leuchte(hex) { var n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255; var f = function (c) { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); }
+  function lesbar(hex) {
+    // so lange mit Weiß mischen, bis dunkle Schrift darauf gut lesbar ist (Kontrast mindestens 4,5)
+    var n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255, i = 0;
+    var h = function () { return '#' + [r, g, b].map(function (c) { return ('0' + Math.round(c).toString(16)).slice(-2); }).join(''); };
+    while ((leuchte(h()) + 0.05) / (0.0056 + 0.05) < 4.5 && i++ < 20) { r += (255 - r) * 0.12; g += (255 - g) * 0.12; b += (255 - b) * 0.12; }
+    return h();
+  }
+  function wlLaden() { try { return JSON.parse(sessionStorage.getItem('wn_wl')) || {}; } catch (e) { return {}; } }
+  function wlAnwenden(w) {
+    var farbe = lesbar(w.farbe || FARBEN[0][0]), name = (w.name || 'Musterverwaltung').slice(0, 30), root = document.documentElement;
+    root.classList.add('wl'); root.style.setProperty('--y', farbe); root.style.setProperty('--y-2', farbe); root.style.setProperty('--y-soft', 'color-mix(in srgb, ' + farbe + ' 20%, var(--surface))'); root.style.setProperty('--y-ink', 'color-mix(in srgb, ' + farbe + ' 55%, var(--ink))');
+    var br = document.querySelector('.brand'); if (br) {
+      var wn = br.querySelector('.wl-name'); if (!wn) { wn = document.createElement('span'); wn.className = 'wl-name'; br.appendChild(wn); }
+      wn.innerHTML = '<b></b><small>Steuerservice</small>'; wn.firstChild.textContent = name;
+      var mk = br.querySelector('.mark'); if (mk) mk.textContent = name.trim().charAt(0).toUpperCase();
+      br.setAttribute('aria-label', name + ' Startseite');
+    }
+    try { sessionStorage.setItem('wn_wl', JSON.stringify({ name: name, farbe: w.farbe || FARBEN[0][0] })); } catch (e) { }
+  }
+  function partner() {
+    var w = wlLaden(), d = document.createElement('div'); d.className = 'wl-leiste';
+    d.innerHTML = '<span class="wl-titel"><b>So sähe Wohnnetto in Ihrer App aus</b><span>Name und Farbe ändern sich sofort. Die Rechenlogik und die Prüfung durch die Kanzlei bleiben gleich.</span></span>' +
+      '<label class="wl-feld">Name Ihrer App<input id="wlName" maxlength="30" value="' + String(w.name || 'Musterverwaltung').replace(/"/g, '&quot;') + '"></label>' +
+      '<span class="wl-farben" role="group" aria-label="Hausfarbe">' + FARBEN.map(function (f) { return '<button type="button" data-farbe="' + f[0] + '" style="background:' + f[0] + '" aria-label="' + f[1] + '"></button>'; }).join('') +
+      '<label class="wl-eigen" title="Eigene Farbe"><input type="color" id="wlFarbe" value="' + (w.farbe || FARBEN[0][0]) + '" aria-label="Eigene Farbe"></label></span>';
+    var leiste0 = document.querySelector('.demo-leiste'); leiste0.parentNode.insertBefore(d, leiste0.nextSibling);
+    var jetzt0 = function () { return { name: document.getElementById('wlName').value, farbe: document.getElementById('wlFarbe').value }; };
+    document.getElementById('wlName').addEventListener('input', function () { wlAnwenden(jetzt0()); });
+    document.getElementById('wlFarbe').addEventListener('input', function () { wlAnwenden(jetzt0()); });
+    Array.prototype.forEach.call(d.querySelectorAll('[data-farbe]'), function (b) { b.onclick = function () { document.getElementById('wlFarbe').value = b.dataset.farbe; wlAnwenden(jetzt0()); }; });
+    wlAnwenden(w);
   }
   if (document.body) leiste(); else document.addEventListener('DOMContentLoaded', leiste);
 })();

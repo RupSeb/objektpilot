@@ -589,3 +589,24 @@ th.kp,td.kp{width:40px;padding-left:4px;padding-right:4px;text-align:center}
 .kopier:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .kopier.ok{background:var(--y);border-color:var(--y);color:#111}
 tr.kopiert td{background:color-mix(in srgb,var(--y) 14%,transparent)}
+/* Kanzlei-Vorschlag in der Kanzleiwahl */
+.opt .chip.vorschlag{font-size:11px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+/* Vorschau Hausverwaltung (White Label) */
+.wl-leiste{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--surface-2);border-bottom:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left,0px));font-size:13.5px}
+.wl-leiste .wl-titel{display:flex;flex-direction:column;gap:2px;flex:1 1 280px;min-width:0}
+.wl-leiste .wl-titel span{color:var(--muted);font-size:12.5px;text-wrap:pretty}
+.wl-feld{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.wl-feld input{font:inherit;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--line-2);border-radius:8px;padding:6px 10px;width:170px}
+.wl-farben{display:flex;gap:6px;align-items:center}
+.wl-farben button{width:26px;height:26px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line-2);cursor:pointer;padding:0}
+.wl-farben button:focus-visible,.wl-eigen:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+.wl-eigen{width:26px;height:26px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1px var(--line-2);background:conic-gradient(#f66,#fc6,#6c6,#6cf,#96f,#f6c,#f66);position:relative;cursor:pointer}
+.wl-eigen input{position:absolute;inset:-6px;width:40px;height:40px;opacity:0;cursor:pointer}
+html.wl .top .brand > b,html.wl #kopfZusatz{display:none}
+.wl .mark{background:var(--y);border-radius:10px;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:17px;color:#111}
+.wl .wl-name{display:flex;flex-direction:column;gap:1px;border:0;padding:0;color:var(--on-black)}
+.wl .wl-name b{font-weight:800;font-size:18px;letter-spacing:-.02em;line-height:1.1;color:var(--on-black)}
+.wl .wl-name small{font-size:12px;color:var(--on-black-2)}
+.wl .im-hero,.wl .logo3d{display:none}
+@media (max-width:640px){.wl .brand .wl-name{display:flex}.wl .wl-name small{display:none}.wl-feld input{width:140px}}
+@media (max-width:480px){.wl .brand .wl-name b{display:inline}}
