@@ -22,7 +22,7 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '0.2.1';
+  var VERSION = '0.2.2';
 
   /* ---------- Hilfen ---------- */
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
@@ -634,7 +634,7 @@
     (i.inventar || []).forEach(function (w) {
       var ak = num(w.ak), d = parseDatum(w.anschaffung) || ueb;
       if (!ak || !d) return;
-      if (ak <= 800 && !w.imKaufpreis) { if (d.j === vz) gwgSofort += ak; return; }
+      if ((w.netto != null ? num(w.netto) : ak) <= 800 && !w.imKaufpreis) { if (d.j === vz) gwgSofort += ak; return; }
       var v = wgVerlauf({ ak: ak, anschaffung: (d.j + '-' + d.m + '-' + d.t), nutzungsdauer: w.nutzungsdauer }, vz);
       var jr = v.filter(function (r) { return r.jahr === vz; })[0];
       var vjr = v.filter(function (r) { return r.jahr === vz - 1; })[0];
@@ -724,7 +724,7 @@
     if (uml > 0 && umlagef === 0) hinweis('P21', 'gelb', 'Umlagen ohne umgelegte Kosten', 'Der Mieter zahlt Nebenkosten, es sind aber keine umlagefähigen Kosten erfasst. Hausgeldaufteilung prüfen.', '');
 
     var sonstSumme = gwgSofort + ['steuerberatung', 'fahrtkosten', 'kontofuehrung', 'rechtskosten', 'sonstiges'].reduce(function (s, k) { return s + num(sonst[k]); }, 0);
-    var z80 = zeile('80', 'Sonstige Kosten', werbung(sonstSumme), 'W', [gwgSofort ? 'GWG ' + eur(gwgSofort) : '', num(sonst.steuerberatung) ? 'Steuerberatung ' + eur(num(sonst.steuerberatung)) : ''].filter(Boolean).join(', '), 'Belege');
+    var z80 = zeile('80', 'Sonstige Kosten', werbung(sonstSumme), 'W', [gwgSofort ? 'GWG ' + eur(gwgSofort) : ''].concat([['steuerberatung', 'Steuerberatung'], ['fahrtkosten', 'Fahrten'], ['kontofuehrung', 'Kontoführung'], ['rechtskosten', 'Rechtskosten'], ['sonstiges', 'Sonstiges']].map(function (x) { return num(sonst[x[0]]) ? x[1] + ' ' + eur(num(sonst[x[0]])) : ''; })).filter(Boolean).join(', '), 'Belege');
     zeile('82', 'Sonstige Kosten, abzugsfähig', z80.betrag, 'S', 'Zeile 80');
 
     var wk = afaGeb + z42.betrag + z46.betrag + z49.betrag + z55.betrag + z58.betrag + vjSum + z73.betrag + z76.betrag + z80.betrag;

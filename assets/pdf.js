@@ -72,7 +72,7 @@
   function euro(v) { return nf.format(Math.round(v || 0)) + ' €'; }
   var SCHWARZ = [17, 17, 17], GRAU = [110, 110, 110], LINIE = [210, 210, 210], GELB = [255, 210, 63], HELL = [245, 245, 245], GRUEN = [30, 120, 70];
 
-  // info: { r, vz, name, steuerId, anschrift, objekt, nummer, kanzlei, freigegeben, freigabeAm, kernVersion }
+  // info: { r, vz, name, steuerId, anschrift, objekt, nummer, kanzlei, freigegeben, freigabeAm, kernVersion, steuernummer, allgemein: [[zeile, feld, wert]] }
   function anlageV(info) {
     var d = new Doc(), r = info.r, x2 = W - RAND, breiteText = x2 - RAND;
     // Kopf
@@ -98,9 +98,26 @@
       zeilen.filter(function (z) { return z; }).forEach(function (z) { d.text(x, y, z, 9.5, false, SCHWARZ); y -= 13; });
       return y;
     };
-    var y1 = spalte(RAND, 'STEUERPFLICHTIGE PERSON', [info.name, info.steuerId ? 'Steuer-ID ' + info.steuerId : '', info.anschrift]);
+    var y1 = spalte(RAND, 'STEUERPFLICHTIGE PERSON', [info.name, info.steuerId ? 'Steuer-ID ' + info.steuerId : '', info.steuernummer ? 'Steuernummer ' + info.steuernummer : '', info.anschrift]);
     var y2 = spalte(RAND + breiteText / 2, 'WOHNUNG', [info.objekt, info.nummer ? 'Akte ' + info.nummer : '', 'Steuerjahr ' + info.vz]);
     d.y = Math.min(y1, y2) - 12;
+
+    // Allgemeine Angaben aus den Zeilen 7 bis 12, zweispaltig
+    if (info.allgemein && info.allgemein.length) {
+      d.text(RAND, d.y, 'ALLGEMEINE ANGABEN', 8, true, GRAU); d.y -= 15;
+      var halb = Math.ceil(info.allgemein.length / 2), sb = (breiteText - 24) / 2, y0 = d.y;
+      info.allgemein.forEach(function (z, i) {
+        var x = RAND + (i < halb ? 0 : sb + 24), y = y0 - (i % halb) * 15;
+        d.text(x, y, z[0], 8.5, false, GRAU);
+        d.text(x + 22, y, z[1], 9, false, SCHWARZ);
+        var w = String(z[2]), frei = sb - 22 - breite(z[1], 9) - 10;
+        while (breite(w, 9, true) > frei && w.length > 6) w = w.slice(0, -2);
+        if (w !== String(z[2])) w += '…';
+        d.rechts(x + sb, y, w, 9, true, SCHWARZ);
+        d.linie(x, y - 5, x + sb, y - 5, LINIE, 0.4);
+      });
+      d.y = y0 - halb * 15 - 14;
+    }
 
     // Tabelle
     var kopf = function () {
