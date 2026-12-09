@@ -159,11 +159,14 @@
   ];
   var F = {
     wohnung: [
-      { p: 'eingabe.objekt.adresse', l: 'Anschrift der Wohnung', t: 'text', req: 1, ac: 'off', h: 'Straße, Hausnummer, Ort und Nummer der Wohnung, zum Beispiel „WE 7“.' },
-      { p: 'eingabe.objekt.wohnflaeche', l: 'Wohnfläche', t: 'num', suf: 'm²' },
+      { p: 'eingabe.objekt.adresse', l: 'Anschrift der Wohnung', t: 'text', req: 1, ac: 'off', h: 'Straße, Hausnummer und Nummer der Wohnung, zum Beispiel „Lindenweg 4, WE 7“.' },
+      { p: 'eingabe.objekt.plz', l: 'Postleitzahl der Wohnung', t: 'plz', req: 1, ac: 'off' },
+      { p: 'eingabe.objekt.ort', l: 'Ort der Wohnung', t: 'text', req: 1, ac: 'off' },
+      { p: 'eingabe.objekt.wohnflaeche', l: 'Wohnfläche', t: 'num', suf: 'm²', req: 1, h: 'Steht im Kaufvertrag, in der Teilungserklärung oder im Mietvertrag.' },
       { p: 'eingabe.erwerb.kaufvertrag', l: 'Datum des Kaufvertrags', t: 'date', req: 1, h: 'Das Datum der notariellen Beurkundung, ganz oben im Kaufvertrag.' },
       { p: 'eingabe.erwerb.uebergang', l: 'Übergang von Nutzen und Lasten', t: 'date', req: 1, h: 'Steht im Kaufvertrag, oft unter „Besitzübergang“. Ab diesem Tag zählen Miete und Abschreibung.' },
       { p: 'eingabe.erwerb.fertigJahr', l: 'Baujahr oder Jahr der Fertigstellung', t: 'year', req: 1 },
+      { p: 'eingabe.objekt.grundsteuerAz', l: 'Aktenzeichen der Grundsteuer', t: 'text', h: 'Steht oben auf dem Grundsteuerwertbescheid oder dem Grundsteuermessbescheid vom Finanzamt, früher Einheitswert-Aktenzeichen. Es gehört zur Wohnung und gilt auch nach dem Kauf weiter. Wenn Sie es nicht finden, fragt die Kanzlei nach.' },
       { p: 'eingabe.erwerb.baubeginn', l: 'Baubeginn', t: 'date', h: 'Nur bei Neubauten nötig. Steht im Bauträgervertrag oder in der Baugenehmigung. Davon hängt die degressive Abschreibung ab.' },
       { p: 'eingabe.erwerb.kaufpreis', l: 'Kaufpreis', t: 'eur', req: 1 },
       { p: 'eingabe.erwerb.gebaeudeanteil', l: 'Anteil des Gebäudes am Kaufpreis', t: 'pct', req: 1, h: 'Laut Kaufvertrag oder Kaufpreisaufteilung. Nur das Gebäude wird abgeschrieben, Grund und Boden nicht.' },
@@ -723,8 +726,12 @@
   }
   var PDF_STAND = null;
   /* Allgemeine Angaben der Anlage V, Zeilen 1 bis 12 */
-  function allgemeineAngaben(D, akte) {
+  function allgemeineAngaben(D, akte, r) {
     var sd = D.stammdaten || {}, e = D.eingabe || {}, o = e.objekt || {}, er = e.erwerb || {}, c = D.fallcheck || {};
+    var lage = adresseTeile(o.adresse || akte.objekt_bezeichnung), plzOrt = [o.plz, o.ort].filter(Boolean).join(' ');
+    var z33 = r && (r.zeilen || []).filter(function (l) { return l.zeile === '33'; })[0], afa = '';
+    if (z33 && z33.satz) afa = (z33.methode === 'degressiv' ? 'Degressiv' : 'Linear') + ', ' + nf2.format(Math.round(z33.satz * 10000) / 100).replace(/,00$/, '') + '%';
+    else if (er.afaMethode) afa = er.afaMethode === 'degressiv' ? 'Degressiv, 5%' : 'Linear';
     var qm = function (v) { return v == null || v === '' ? '' : nf2.format(v).replace(/,00$/, '') + ' m²'; };
     var fewo = o.nutzung === 'fewo' || c.nutzung === 'fewo', ang = !!o.anAngehoerige || c.nutzung === 'ang';
     var degr = er.afaMethode === 'degressiv' || er.sonderAfA7b === 'ja';
@@ -732,7 +739,9 @@
       ['1', 'Name', sd.nachname || ''],
       ['2', 'Vorname', sd.vorname || ''],
       ['3', 'Steuernummer', sd.steuernummer || ''],
-      ['4 und 5', 'Lage der Wohnung', o.adresse || akte.objekt_bezeichnung || ''],
+      ['3', 'Laufende Nummer der Anlage', String(o.lfdNr || 1)],
+      ['4', 'Straße und Hausnummer', [lage.strasse, lage.we].filter(Boolean).join(', ')],
+      ['5', 'Postleitzahl und Ort', plzOrt || lage.rest || ''],
       ['6', 'Aktenzeichen Grundsteuer', o.grundsteuerAz || ''],
       ['7', 'Kaufvertrag vom', er.kaufvertrag ? dDE(er.kaufvertrag) : ''],
       ['7', 'Eigentumsübergang am', er.uebergang ? dDE(er.uebergang) : ''],
@@ -742,7 +751,9 @@
       ['10', 'An Angehörige vermietet', ang ? 'Ja' : 'Nein'],
       ['11', 'Gesamtwohnfläche', qm(o.wohnflaeche)],
       ['12', 'Davon selbst genutzt oder unentgeltlich überlassen', qm(o.eigengenutztQm || 0)],
-      ['12', 'Davon als Ferienwohnung genutzt', fewo ? qm(o.wohnflaeche) : '0 m²']
+      ['12', 'Davon als Ferienwohnung genutzt', fewo ? qm(o.wohnflaeche) : '0 m²'],
+      ['13', 'Anzahl der Wohnungen und Fläche', o.wohnflaeche ? '1, ' + qm(o.wohnflaeche) : ''],
+      ['33', 'Art und Satz der AfA', afa]
     ].filter(Boolean);
   }
   function pdfLaden() {
@@ -752,12 +763,13 @@
     var blob = OP_PDF.anlageV({
       r: r, vz: r.vz || a.vz, name: name, steuerId: sd.steuerId,
       anschrift: [sd.strasse, [sd.plz, sd.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '),
-      objekt: a.objekt_bezeichnung, nummer: a.nummer, kanzlei: kanzleiName(a.kanzlei_id),
+      objekt: (function () { var o = get(A.daten, 'eingabe.objekt') || {}, t = adresseTeile(o.adresse || a.objekt_bezeichnung); return [[t.strasse, t.we].filter(Boolean).join(', '), [o.plz, o.ort].filter(Boolean).join(' ') || t.rest].filter(Boolean).join(', '); })(),
+      lfdNr: get(A.daten, 'eingabe.objekt.lfdNr') || 1, nummer: a.nummer, kanzlei: kanzleiName(a.kanzlei_id),
       freigegeben: PDF_STAND.frei, freigabeAm: A.pruefung && A.pruefung.freigabe_am ? dDE(A.pruefung.freigabe_am) : '',
       kernVersion: (A.pruefung && A.pruefung.kern_version) || Kern.version,
       steuernummer: sd.steuernummer,
       partner: r.summen.personB && sd.partner ? [sd.partner.vorname, sd.partner.nachname].filter(Boolean).join(' ') : '',
-      allgemein: allgemeineAngaben(A.daten, a).filter(function (z) { return z[2] && ['1', '2', '3', '4 und 5'].indexOf(z[0]) < 0; }).map(function (z) {
+      allgemein: allgemeineAngaben(A.daten, a, r).filter(function (z) { return z[2] && ['1', '2', '3', '4', '5'].indexOf(z[0]) < 0; }).map(function (z) {
         var kurz = { 'Davon selbst genutzt oder unentgeltlich überlassen': 'Selbst genutzt, unentgeltlich', 'Davon als Ferienwohnung genutzt': 'Davon Ferienwohnung', 'Als Ferienwohnung genutzt': 'Ferienwohnung', 'Bauantrag oder Baubeginn vom': 'Bauantrag, Baubeginn', 'Kurzfristig vermietet': 'Kurzfristig vermietet' }[z[1]];
         return [z[0], kurz || z[1], z[2]];
       })
@@ -850,7 +862,7 @@
       else if (k === 'auftrag') body = auftragHtml();
       else if (k === 'miete') body = mieteHtml();
       else if (k === 'hausgeld') body = kostenHtml();
-      else body = '<div class="stack">' + (k === 'wohnung' ? '<div class="grid2">' + F.wohnung.slice(0, 2).map(function (f) { return feldHtml(f, A.daten, A.daten.vom_vertrieb); }).join('') + '</div>' + gruppiert(F.wohnung.slice(2).filter(function (f) { var art = (A.daten.fallcheck || {}).art; return (!f.neubau || art === 'neubau' || get(A.daten, 'eingabe.erwerb.sonderAfA7b') === 'ja'); })) :
+      else body = '<div class="stack">' + (k === 'wohnung' ? wohnungVorbelegen() + '<div class="grid2">' + F.wohnung.slice(0, 4).map(function (f) { return feldHtml(f, A.daten, A.daten.vom_vertrieb); }).join('') + '</div>' + gruppiert(F.wohnung.slice(4).filter(function (f) { var art = (A.daten.fallcheck || {}).art; return (!f.neubau || art === 'neubau' || get(A.daten, 'eingabe.erwerb.sonderAfA7b') === 'ja'); })) :
         k === 'person' ? '<div class="grid2">' + F.person.slice(0, 2).map(function (f) { return feldHtml(f, A.daten); }).join('') + '</div>' + feldHtml(F.person[2], A.daten) + feldHtml(F.person[3], A.daten) + '<div class="grid2">' + F.person.slice(4, 6).map(function (f) { return feldHtml(f, A.daten); }).join('') + '</div>' + F.person.slice(6).map(function (f) { return feldHtml(f, A.daten); }).join('') + partnerHtml() + ((A.daten.fallcheck || {}).angestellt === 'nein' ? feldHtml(Object.assign({}, F.einkommen[9], { l: 'Ihr Grenzsteuersatz' }), A.daten) : einkommenHtml(A.daten)) :
           F[k].map(function (f) { return feldHtml(f, A.daten, A.daten.vom_vertrieb); }).join('')) + '</div>';
       var intro = {
@@ -981,6 +993,15 @@
       document.head.appendChild(s);
     });
     return MAPS;
+  }
+  // PLZ und Ort der Wohnung aus der Geokodierung vorschlagen, ELSTER braucht sie getrennt
+  function wohnungVorbelegen() {
+    var adr = get(A.daten || {}, 'eingabe.objekt.adresse'), gc = adr ? geoCache(String(adr)) : null;
+    if (gc) {
+      if (!get(A.daten, 'eingabe.objekt.plz') && /^\d{5}$/.test(gc.plz || '')) set(A.daten, 'eingabe.objekt.plz', gc.plz);
+      if (!get(A.daten, 'eingabe.objekt.ort') && gc.ort) set(A.daten, 'eingabe.objekt.ort', gc.ort);
+    }
+    return '';
   }
   function adresseTeile(adr) {
     adr = String(adr || '').trim();
@@ -1463,7 +1484,8 @@
       if (el) { el.className = 'saved ok'; el.textContent = 'Gespeichert'; }
     } catch (e) { if (el) { el.className = 'saved'; el.textContent = 'Nicht gespeichert'; } fehler(e); }
   }, 600);
-  function feldDef(p) { var all = [].concat(F.wohnung, F.miete, F.finanzierung, F.hausgeld, F.person, F.partner, F.einkommen, VRF); return all.filter(function (f) { return f.p === p; })[0]; }
+  var KZF = [{ p: 'eingabe.objekt.lfdNr', l: 'Laufende Nummer der Anlage V', t: 'num' }];
+  function feldDef(p) { var all = [].concat(F.wohnung, F.miete, F.finanzierung, F.hausgeld, F.person, F.partner, F.einkommen, VRF, KZF); return all.filter(function (f) { return f.p === p; })[0]; }
   function pruefeFeld(input, final) {
     var f = feldDef(input.dataset.p) || { t: input.dataset.t, p: input.dataset.p };
     var box = input.closest('.field'), msg = box && box.querySelector('.errmsg');
@@ -1501,7 +1523,7 @@
     var kz = modus === 'kanzlei';
     VNEU = { eingabe: { erwerb: { afaMethode: 'linear' } }, files: [] };
     var jahr = new Date().getFullYear();
-    var kauf = F.wohnung.filter(function (f) { return !f.neubau && !f.bestand && ['eingabe.objekt.adresse', 'eingabe.erwerb.afaMethode'].indexOf(f.p) < 0; });
+    var kauf = F.wohnung.filter(function (f) { return !f.neubau && !f.bestand && ['eingabe.objekt.adresse', 'eingabe.objekt.plz', 'eingabe.objekt.ort', 'eingabe.objekt.grundsteuerAz', 'eingabe.erwerb.afaMethode'].indexOf(f.p) < 0; });
     var mk = function (f) { var g = Object.assign({}, f, { req: f.req && /kaufpreis|uebergang|kaufvertrag/.test(f.p) ? 1 : 0, p: f.p }); return feldHtml(g, { eingabe: VNEU.eingabe }, null, 'v' + f.p.replace(/\W/g, '_')); };
     mount('<div class="wrap narrow stack"><a class="link small" href="' + (kz ? '#/kanzlei">← Alle Fälle' : '#/vertrieb">← Ihre Käufer') + '</a>' + kopfBild('uebergabe', kz ? '<span class="eyebrow">Bestandsmandat</span><h1 class="title">Mandant einladen</h1>' : '<span class="eyebrow">Übergabe</span><h1 class="title">Käufer übergeben</h1>', 'schritt') +
       '<p class="lead">' + (kz ? 'Tragen Sie ein, was Sie aus der Vorjahreserklärung schon kennen. Ihr Mandant pflegt den Rest im Laufe des Jahres, und am Ende liegt die Anlage V zur Prüfung bei Ihnen. Alles außer Name, E-Mail und Wohnung ist freiwillig.' : 'Was Sie hier eintragen, muss Ihr Käufer nicht mehr suchen. Alles außer Name, E-Mail und Wohnung ist freiwillig.') + '</p>' +
@@ -1511,7 +1533,7 @@
       '<div class="field"><label for="u_mail">E-Mail</label><div class="inp"><input id="u_mail" type="email" inputmode="email" required autocomplete="off"></div><span class="errmsg"></span></div></div>' +
       '<div class="grid2"><div class="field"><label for="u_obj">Wohnung</label><div class="inp"><input id="u_obj" required placeholder="Leipzig, Musterstraße 12, WE 7"></div><span class="errmsg"></span></div>' +
       '<div class="field"><label for="u_vz">Steuerjahr</label><div class="inp"><select id="u_vz">' + [jahr - 1, jahr, jahr + 1].map(function (y) { return '<option' + (y === jahr ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select></div></div></div></section>' +
-      '<section class="card pad stack"><h2 class="h3">Kauf</h2>' + kauf.map(mk).join('') + feldHtml(Object.assign({}, F.wohnung[11]), { eingabe: VNEU.eingabe }, null, 'v_afa') + '</section>' +
+      '<section class="card pad stack"><h2 class="h3">Kauf</h2>' + kauf.map(mk).join('') + feldHtml(Object.assign({}, feldDef('eingabe.erwerb.afaMethode')), { eingabe: VNEU.eingabe }, null, 'v_afa') + '</section>' +
       '<section class="card pad stack"><h2 class="h3">Miete und Finanzierung</h2><div class="grid2">' + [F.miete[0], F.miete[1], F.finanzierung[0], F.finanzierung[1]].map(function (f) { return feldHtml(Object.assign({}, f, { req: 0 }), { eingabe: VNEU.eingabe }, null, 'v' + f.p.replace(/\W/g, '_')); }).join('') + '</div>' + feldHtml(Object.assign({}, F.finanzierung[4], { req: 0 }), { eingabe: VNEU.eingabe }, null, 'v_gb') + '</section>' +
       (kz ? '<p class="small muted">Unterlagen lädt Ihr Mandant nach der Anmeldung selbst hoch.</p>' : '<section class="card pad stack"><h2 class="h3">Unterlagen</h2><p class="small muted">Kaufvertrag, Kaufpreisaufteilung, Mietvertrag, Darlehensvertrag. PDF, bis 20 MB je Datei.</p>' +
       '<div class="drop" id="drop"><p class="small"><b>Dateien hierher ziehen</b> oder <label class="link" style="cursor:pointer">auswählen<input type="file" class="sr" id="u_files" accept="application/pdf,image/*" multiple></label></p></div><ul class="docs" id="u_list"></ul></section>') +
@@ -1666,7 +1688,7 @@
         (h.ampel === 'rot' && editierbar ? '<label class="check" style="padding:4px 0 0"><input type="checkbox" data-act="quitt" data-id="' + h.id + '"' + (q_ ? ' checked' : '') + '> <span class="small">Geprüft, Freigabe trotzdem möglich</span></label>' : '') + '</div>';
     }).join('') : '<p class="small">Die Berechnung braucht noch Angaben.</p>';
     var korr = editierbar ? '<details class="card pad"><summary class="h3" style="cursor:pointer">Werte korrigieren</summary><form class="stack" id="fKorr" novalidate onsubmit="return false" style="margin-top:14px"><div class="grid2">' +
-      ['eingabe.erwerb.gebaeudeanteil', 'eingabe.erwerb.afaMethode', 'eingabe.erwerb.kaufpreis', 'eingabe.erwerb.nebenkosten', 'eingabe.erwerb.fertigJahr', 'eingabe.erwerb.baubeginn', 'eingabe.miete.kaltMonat', 'eingabe.miete.umlagenMonat', 'eingabe.finanzierung.darlehen.0.zinsenLautBescheinigung', 'eingabe.finanzierung.geldbeschaffungskosten', 'eingabe.hausgeld.monat', 'eingabe.hausgeld.umlagefaehigMonat', 'eingabe.hausgeld.ruecklageMonat', 'eingabe.erwerb.ruecklageImKaufpreis', 'eingabe.objekt.wohnflaeche', 'eingabe.erwerb.sonderAfA7b', 'eingabe.erwerb.bauantrag', 'eingabe.erwerb.eh40qng', 'eingabe.erwerb.rndGutachten', 'eingabe.erwerb.restnutzungsdauer', 'eingabe.erwerb.bodenrichtwert', 'eingabe.erwerb.grundstueckQm', 'eingabe.erwerb.meaZaehler'].map(function (p) { var f = Object.assign({}, feldDef(p)); delete f.h; return feldHtml(f, A.daten, null, 'k' + p.replace(/\W/g, '_')); }).join('') +
+      ['eingabe.erwerb.gebaeudeanteil', 'eingabe.erwerb.afaMethode', 'eingabe.erwerb.kaufpreis', 'eingabe.erwerb.nebenkosten', 'eingabe.erwerb.fertigJahr', 'eingabe.erwerb.baubeginn', 'eingabe.miete.kaltMonat', 'eingabe.miete.umlagenMonat', 'eingabe.finanzierung.darlehen.0.zinsenLautBescheinigung', 'eingabe.finanzierung.geldbeschaffungskosten', 'eingabe.hausgeld.monat', 'eingabe.hausgeld.umlagefaehigMonat', 'eingabe.hausgeld.ruecklageMonat', 'eingabe.erwerb.ruecklageImKaufpreis', 'eingabe.objekt.wohnflaeche', 'eingabe.erwerb.sonderAfA7b', 'eingabe.erwerb.bauantrag', 'eingabe.erwerb.eh40qng', 'eingabe.erwerb.rndGutachten', 'eingabe.erwerb.restnutzungsdauer', 'eingabe.erwerb.bodenrichtwert', 'eingabe.erwerb.grundstueckQm', 'eingabe.erwerb.meaZaehler', 'stammdaten.steuernummer', 'eingabe.objekt.lfdNr', 'eingabe.objekt.grundsteuerAz', 'eingabe.objekt.plz', 'eingabe.objekt.ort'].map(function (p) { var f = Object.assign({}, feldDef(p)); delete f.h; return feldHtml(f, A.daten, null, 'k' + p.replace(/\W/g, '_')); }).join('') +
       '</div><p class="tiny" id="saved" aria-live="polite">Änderungen werden gespeichert und protokolliert.</p></form></details>' : '';
     var blockiert = res && res.freigabe && !res.freigabe.moeglich;
     var jahrZu = jahrFrei(a.vz) === false;
@@ -1676,8 +1698,8 @@
       '<div class="split"><div class="stack">' +
       '<section class="card pad stack"><h2 class="h3">Anlage V ' + a.vz + (frei ? ', freigegeben' : ', Entwurf') + '</h2><div class="tw"><table><thead><tr><th>Zeile</th><th>Position und Rechenweg</th><th>Quelle</th><th class="r">Betrag</th><th class="kp"><span class="sr">Kopieren</span></th></tr></thead><tbody>' + zeilen + '</tbody></table></div><p class="tiny">Mit dem Kopierknopf landet der Betrag in vollen Euro in der Zwischenablage. Einnahmen und Werbungskosten kommen ohne Vorzeichen, ein Verlust in Zeile 85 mit Minus.</p>' +
       (res && res.freibetrag && res.freibetrag.freibetrag ? '<p class="small">Freibetrag ' + res.freibetrag.jahr + ': <b>' + eur(res.freibetrag.freibetrag) + '</b>' + (res.freibetrag.steuerwirkungMonat ? ', Wirkung rund ' + eur(res.freibetrag.steuerwirkungMonat) + ' im Monat' : '') + '</p>' : '') + '</section>' +
-      '<section class="card pad stack"><h2 class="h3">Allgemeine Angaben, Zeilen 1 bis 12</h2><div class="tw"><table><thead><tr><th>Zeile</th><th>Angabe</th><th>Wert</th></tr></thead><tbody>' +
-      allgemeineAngaben(A.daten, a).map(function (z) { return '<tr><td class="zl">' + z[0] + '</td><td>' + esc(z[1]) + '</td><td>' + (z[2] ? esc(z[2]) : '<span class="muted">nicht erfasst</span>') + '</td></tr>'; }).join('') + '</tbody></table></div></section>' +
+      '<section class="card pad stack"><h2 class="h3">Allgemeine Angaben</h2>' + (sd.steuernummer ? '' : '<div class="hint gelb"><b>Steuernummer fehlt</b><span>Ohne Steuernummer nimmt ELSTER die Anlage V nicht an. Tragen Sie sie unter „Werte korrigieren“ ein.</span></div>') + '<div class="tw"><table><thead><tr><th>Zeile</th><th>Angabe</th><th>Wert</th></tr></thead><tbody>' +
+      allgemeineAngaben(A.daten, a, res).map(function (z) { return '<tr><td class="zl">' + z[0] + '</td><td>' + esc(z[1]) + '</td><td>' + (z[2] ? esc(z[2]) : '<span class="muted">nicht erfasst</span>') + '</td></tr>'; }).join('') + '</tbody></table></div></section>' +
       korr + rndPruefHtml(res, editierbar) +
       (get(A.daten, 'eingabe.konto.bewegungen') ? '<section class="card pad stack"><h2 class="h3">Kontoauszug</h2><div id="kontoBox">' + kontoHtml(editierbar, false) + '</div></section>' : '') +
       '<section class="card pad stack"><h2 class="h3">Steuerpflichtige Person</h2><dl class="grid2 small" style="margin:0">' +
@@ -1723,7 +1745,7 @@
   function stopTimer() { var p = null; if (S.timer) { clearInterval(S.timer); S.timer = null; if (S._timerRest) p = S._timerRest(); S._timerRest = null; } return Promise.resolve(p); }
   var korrSpeichern = debounce(async function () {
     var el = $('#saved'); if (el) el.textContent = 'Speichert …';
-    try { q(await sb.from('akte_daten').update({ eingabe: A.daten.eingabe }).eq('akte_id', A.akte.id)); var y = window.scrollY; fallRender(); window.scrollTo(0, y); var e2 = $('#saved'); if (e2) e2.textContent = 'Gespeichert und neu gerechnet'; var d = $('details.card'); if (d) d.open = true; }
+    try { q(await sb.from('akte_daten').update({ eingabe: A.daten.eingabe, stammdaten: A.daten.stammdaten || {} }).eq('akte_id', A.akte.id)); var y = window.scrollY; fallRender(); window.scrollTo(0, y); var e2 = $('#saved'); if (e2) e2.textContent = 'Gespeichert und neu gerechnet'; var d = $('details.card'); if (d) d.open = true; }
     catch (e) { fehler(e); }
   }, 700);
 

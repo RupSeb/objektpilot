@@ -99,7 +99,7 @@
       return y;
     };
     var y1 = spalte(RAND, 'STEUERPFLICHTIGE PERSON', [info.name, info.steuerId ? 'Steuer-ID ' + info.steuerId : '', info.steuernummer ? 'Steuernummer ' + info.steuernummer : '', info.anschrift]);
-    var y2 = spalte(RAND + breiteText / 2, 'WOHNUNG', [info.objekt, info.nummer ? 'Akte ' + info.nummer : '', 'Steuerjahr ' + info.vz, info.partner ? 'Miteigentum mit ' + info.partner : '']);
+    var y2 = spalte(RAND + breiteText / 2, 'WOHNUNG', [info.objekt, (info.lfdNr ? 'Anlage V Nr. ' + info.lfdNr + ', ' : '') + (info.nummer ? 'Akte ' + info.nummer : ''), 'Steuerjahr ' + info.vz, info.partner ? 'Miteigentum mit ' + info.partner : '']);
     d.y = Math.min(y1, y2) - 12;
 
     // Allgemeine Angaben aus den Zeilen 7 bis 12, zweispaltig

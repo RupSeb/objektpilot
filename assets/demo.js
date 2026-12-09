@@ -7,15 +7,16 @@
   if (!m) return;
   var WL = m[1] === 'hausverwaltung';
   var ROLLE = WL ? 'kaeufer' : m[1];
-  var KEY = 'op_demo_db_v3';
+  var KEY = 'op_demo_db_v4';
   var jetzt = function () { return new Date().toISOString(); };
   var tage = function (n) { var d = new Date(); d.setDate(d.getDate() + n); return d.toISOString(); };
   var nid = function () { return 'd' + Math.random().toString(36).slice(2, 10); };
 
-  var KAUF = { miete: { kaltMonat: 750, umlagenMonat: 160 }, erwerb: { baubeginn: '2024-05-01', kaufpreis: 300000, uebergang: '2026-04-01', afaMethode: 'degressiv', fertigJahr: 2026, kaufvertrag: '2026-02-10', nebenkosten: 21000, gebaeudeanteil: 0.83, ruecklageImKaufpreis: 1500 }, objekt: { adresse: 'Leipzig, Musterstraße 12, WE 7', wohnflaeche: 58 }, inventar: [{ ak: 8000 }], finanzierung: { darlehen: [{ zins: 0.037, betrag: 270000 }], geldbeschaffungskosten: 1150 } };
+  var KAUF = { miete: { kaltMonat: 750, umlagenMonat: 160 }, erwerb: { baubeginn: '2024-05-01', kaufpreis: 300000, uebergang: '2026-04-01', afaMethode: 'degressiv', fertigJahr: 2026, kaufvertrag: '2026-02-10', nebenkosten: 21000, gebaeudeanteil: 0.83, ruecklageImKaufpreis: 1500 }, objekt: { adresse: 'Musterstraße 12, WE 7', plz: '04109', ort: 'Leipzig', wohnflaeche: 58, grundsteuerAz: '3250/123/4567-8' }, inventar: [{ ak: 8000 }], finanzierung: { darlehen: [{ zins: 0.037, betrag: 270000 }], geldbeschaffungskosten: 1150 } };
   function kopie(o) { return JSON.parse(JSON.stringify(o)); }
   function voll(adresse, extra) {
-    var e = kopie(KAUF); e.objekt.adresse = adresse; e.objekt.nutzung = 'dauer'; e.objekt.denkmal = false; e.objekt.anAngehoerige = false;
+    var e = kopie(KAUF), t = adresse.split(', '); e.objekt.adresse = adresse;
+    if (t.length > 1 && !/\d/.test(t[0])) { var st = t[0].split('-')[0]; e.objekt.adresse = t.slice(1).join(', '); e.objekt.ort = st; e.objekt.plz = { Leipzig: '04229', Dresden: '01099', Potsdam: '14471', Berlin: '13187' }[st] || '04109'; } e.objekt.nutzung = 'dauer'; e.objekt.denkmal = false; e.objekt.anAngehoerige = false;
     e.hausgeld = { monat: 290, ruecklageMonat: 35, verwaltungMonat: 30, umlagefaehigMonat: 150 }; e.personen = { grenzsteuersatz: 0.42 };
     return Object.assign(e, extra || {});
   }
