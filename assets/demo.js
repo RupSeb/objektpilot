@@ -160,6 +160,8 @@
     steuerjahre: function () { return DB.steuerjahr || (DB.steuerjahr = [2024, 2025, 2026].map(function (j) { return { jahr: j, freigegeben: true, geprueft_von: 'Vorschau', geprueft_am: jetzt(), notiz: null }; })); },
     steuerjahr_freischalten: function (p) { var l = RPC.steuerjahre(), j = l.filter(function (x) { return x.jahr === p.p_jahr; })[0]; if (!j) l.push(j = { jahr: p.p_jahr }); j.freigegeben = true; j.geprueft_von = p.p_geprueft_von; j.geprueft_am = jetzt(); j.notiz = p.p_notiz; },
     anfragen_liste: function () { return DB.anfrage || []; },
+    meine_zustimmungen: function () { return (DB.zustimmung || []).filter(function (z) { return z.profil_id === ICH.id; }); },
+    zustimmung_erteilen: function (p) { var z = { id: nid(), profil_id: ICH.id, organisation_id: ICH.organisation_id, rolle: ICH.rolle, dokument: p.p_dokument, version: p.p_version, name: p.p_name, text_hash: p.p_hash, created_at: jetzt() }; (DB.zustimmung || (DB.zustimmung = [])).push(z); return z; },
     anfrage_status: function (p) { (DB.anfrage || []).forEach(function (a) { if (a.id === p.p_id) a.status = p.p_status; }); }
   };
   function pruefung(id) { var x = DB.akte_pruefung.filter(function (r) { return r.akte_id === id; })[0]; if (!x) { x = { akte_id: id, quittiert: [], pruefzeit_sek: 0 }; DB.akte_pruefung.push(x); } return x; }

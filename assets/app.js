@@ -425,6 +425,7 @@
       if (S.profil.rolle === 'kanzlei' || S.profil.rolle === 'vertrieb') { try { var iv = await sb.rpc('ist_verwaltung'); S.verwaltung = !iv.error && iv.data === true; } catch (x) { S.verwaltung = false; } }
       var o = await sb.from('organisation').select('*').order('name'); S.orgs = o.data || [];
       await jahreLaden();
+      await zustimmungenLaden();
       nav(); route();
     } catch (e) { fehler(e); }
   }
@@ -434,6 +435,7 @@
     if (!S.session) { viewAnmelden(); return; }
     var h = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean), r = S.profil.rolle;
     nav();
+    var vo = vertragOffen(); if (vo) return viewVertrag(vo);
     if (h[0] === 'konto') return viewKonto();
     if (h[0] === 'admin' && S.verwaltung) return viewAdmin();
     if (r === 'kaeufer' || (S.verwaltung && (h[0] === 'akte' || h[0] === 'wohnungen'))) { if (h[0] === 'akte' && h[1]) return h[2] === 'konto' ? viewKontoauszug(h[1]) : h[2] ? viewAbschnitt(h[1], h[2], h[3]) : viewAkte(h[1]); return viewKaeuferStart(); }
@@ -441,6 +443,61 @@
     if (r === 'vertrieb' || (S.verwaltung && h[0] === 'vertrieb')) { if (h[0] === 'vertrieb' && h[1] === 'neu') return viewVertriebNeu(); return viewVertrieb(); }
     if (r === 'kanzlei' || (S.verwaltung && h[0] === 'kanzlei')) { if (h[0] === 'kanzlei' && h[1] === 'neu') return viewVertriebNeu('kanzlei'); if (h[0] === 'kanzlei' && h[1] === 'datev') return viewDatev(); if (h[0] === 'kanzlei' && h[1]) return viewFall(h[1]); return viewKanzlei(); }
     if (r === 'admin') return viewAdmin();
+  }
+
+  /* ---------- Verträge ---------- */
+  // Kanzleien bestätigen die Auftragsverarbeitung mit Verschwiegenheit nach § 62a StBerG, Vertriebe ihre Vereinbarung,
+  // Kunden die Nutzungsbedingungen. Pflicht erst, wenn C.vertraegePflicht gesetzt ist. In der Vorschau immer.
+  var VT = window.OP_VERTRAEGE;
+  async function zustimmungenLaden() {
+    try { var r = await sb.rpc('meine_zustimmungen'); S.zust = r.error ? null : (r.data || []); } catch (x) { S.zust = null; }
+  }
+  function vertragPflicht() { return !!(C.vertraegePflicht || /[?&]demo=/.test(location.search)); }
+  function zustimmungZu(id) {
+    var d = VT && VT.V[id]; if (!d || !S.zust) return null;
+    return S.zust.filter(function (z) { return z.dokument === id && z.version === d.version; })[0] || null;
+  }
+  function vertragOffen() {
+    if (!VT || !S.profil || !vertragPflicht() || !S.zust) return null;
+    return VT.fuer(S.profil.rolle).filter(function (id) { return !zustimmungZu(id); })[0] || null;
+  }
+  function eigeneOrg() { var o = (S.orgs || []).filter(function (x) { return x.id === S.profil.organisation_id; })[0]; return o ? o.name : ''; }
+  function vertragHtml(id) {
+    var d = VT.V[id], org = eigeneOrg(), r = function (t) { return esc(t.replace(/\{ORG\}/g, org || 'Ihre Organisation')); };
+    return '<div class="stack-s"><p class="tiny muted">Stand ' + esc(d.stand) + ', Version ' + esc(d.version) + '</p>' + d.parteien.map(function (t) { return '<p class="small">' + r(t) + '</p>'; }).join('') +
+      d.abschnitte.map(function (a) {
+        var liste = a[0].indexOf('Anlage') === 0;
+        return '<h2 class="h3" style="margin-top:12px">' + esc(a[0]) + '</h2>' + (liste ? '<ul class="stack-s small" style="padding-left:18px">' + a[1].map(function (t) { return '<li>' + r(t) + '</li>'; }).join('') + '</ul>' : a[1].map(function (t) { return '<p class="small">' + r(t) + '</p>'; }).join(''));
+      }).join('') + '</div>';
+  }
+  function viewVertrag(id) {
+    var d = VT.V[id], org = eigeneOrg();
+    mount('<div class="wrap narrow stack"><h1 class="title">' + esc(d.titel) + '</h1><p>' + esc(d.intro) + '</p>' +
+      '<div class="card pad" style="max-height:52vh;overflow:auto" tabindex="0" aria-label="Vertragstext">' + vertragHtml(id) + '</div>' +
+      '<form class="card pad stack" id="fVertrag" data-dok="' + id + '" novalidate>' +
+      '<div class="field"><label for="vtName">Ihr vollständiger Name</label><div class="inp"><input id="vtName" autocomplete="name" required value="' + esc(S.profil.name || '') + '"></div><span class="errmsg" id="vtName_e" aria-live="polite"></span></div>' +
+      '<label class="check"><input type="checkbox" id="vtOk"> <span>' + esc(d.bestaetigung.replace(/\{ORG\}/g, org || 'Ihre Organisation')) + '</span></label>' +
+      '<span class="errmsg" id="vtOk_e" aria-live="polite"></span>' +
+      '<div class="row"><button class="btn" type="submit">Zustimmen und weiter</button><button class="btn sec" type="button" data-act="vertragLaden" data-dok="' + id + '">Text speichern</button><span class="spacer"></span><button class="btn sec" type="button" data-act="abmelden">Abmelden</button></div>' +
+      '<p class="tiny muted">Wir speichern Ihren Namen, den Zeitpunkt und die Version des Textes. Den Text finden Sie danach jederzeit unter „Konto“.</p></form></div>', d.kurz);
+  }
+  async function textHash(t) {
+    try { var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); } catch (x) { return 'ohne-hash'; }
+  }
+  function vertragLaden(id) {
+    var z = zustimmungZu(id), t = VT.alsText(id, eigeneOrg());
+    if (z) t += '\n\nBestätigt von ' + z.name + ' am ' + new Date(z.created_at).toLocaleString('de-DE') + ' in Wohnnetto.';
+    var blob = new Blob([t], { type: 'text/plain;charset=utf-8' }), url = URL.createObjectURL(blob), l = document.createElement('a');
+    l.href = url; l.download = VT.V[id].version + '.txt'; document.body.appendChild(l); l.click(); l.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+  function vertraegeKontoHtml() {
+    if (!VT || !S.profil) return '';
+    var ids = VT.fuer(S.profil.rolle); if (!ids.length) return '';
+    return '<div class="card pad stack-s"><h2 class="h3">Verträge</h2>' + ids.map(function (id) {
+      var z = zustimmungZu(id), d = VT.V[id];
+      return '<div class="row small"><span style="flex:1">' + esc(d.titel) + '<br><span class="tiny muted">' + (z ? 'Bestätigt von ' + esc(z.name) + ' am ' + esc(dDE(z.created_at)) : 'Noch nicht bestätigt') + '</span></span><button class="btn sec sm" type="button" data-act="vertragLaden" data-dok="' + id + '">Text speichern</button></div>';
+    }).join('') + '</div>';
   }
 
   /* ---------- Steuerjahre ---------- */
@@ -1729,6 +1786,7 @@
       '<div class="grid2"><div class="field"><label for="pw1">Neues Passwort</label><div class="inp"><input id="pw1" type="password" autocomplete="new-password" minlength="10" required></div></div><div class="field"><label for="pw2">Wiederholen</label><div class="inp"><input id="pw2" type="password" autocomplete="new-password" minlength="10" required></div></div></div>' +
       '<span class="errmsg" id="pw_e" aria-live="polite"></span><div class="row"><button class="btn sec" type="submit">Passwort speichern</button><span class="tiny">Mindestens 10 Zeichen.</span></div></form>' +
       (C.googleMapsKey && luftbildErlaubt() ? '<div class="card pad row"><span class="small" style="flex:1">Das 3D-Luftbild Ihrer Wohnung ist eingeschaltet. Dafür lädt Ihr Browser Karten von Google.</span><button class="btn sec sm" type="button" data-act="luftbildAus">Ausschalten</button></div>' : '') +
+      vertraegeKontoHtml() +
       '<div class="row small"><a class="link" href="impressum.html">Impressum</a><a class="link" href="datenschutz.html">Datenschutz</a><span class="spacer"></span><button class="btn sec" data-act="abmelden">Abmelden</button></div></div>', 'Konto');
   }
 
@@ -1767,6 +1825,7 @@
       }
       if (act === 'fAlle') { viewAbschnitt._alle = true; route(); return; }
       if (act === 'aliasKopieren') { try { await navigator.clipboard.writeText(b.dataset.v); toast('Kopiert: ' + b.dataset.v); } catch (x) { toast(b.dataset.v); } return; }
+      if (act === 'vertragLaden') { vertragLaden(b.dataset.dok); return; }
       if (act === 'abmelden') { stopTimer(); await sb.auth.signOut(); A = { akte: null, daten: null, docs: [], msgs: [], pruefung: null, mandat: null }; location.hash = '#/'; boot(); return; }
       if (act === 'pwModus') { $('#authBox').innerHTML = authPasswort(sessionStorageGet('op_mail') || ''); var pm = $('#pmail'); (pm.value ? $('#ppw') : pm).focus(); return; }
       if (act === 'codeModus') { $('#authBox').innerHTML = authSchritt1(sessionStorageGet('op_mail') || ''); $('#mail').focus(); return; }
@@ -1986,6 +2045,17 @@
   document.addEventListener('submit', async function (e) {
     var f = e.target; e.preventDefault();
     try {
+      if (f.id === 'fVertrag') {
+        var vn = $('#vtName').value.trim(), id = f.dataset.dok, ok = true;
+        $('#vtName_e').textContent = ''; $('#vtOk_e').textContent = '';
+        if (vn.length < 3 || vn.indexOf(' ') < 0) { $('#vtName_e').textContent = 'Bitte Vor- und Nachnamen eingeben.'; $('#vtName').focus(); ok = false; }
+        if (!$('#vtOk').checked) { $('#vtOk_e').textContent = 'Bitte bestätigen Sie den Text mit dem Häkchen.'; ok = false; }
+        if (!ok) return;
+        var vb = f.querySelector('button[type=submit]'); vb.disabled = true;
+        var vr = await sb.rpc('zustimmung_erteilen', { p_dokument: id, p_version: VT.V[id].version, p_name: vn, p_hash: await textHash(VT.alsText(id, eigeneOrg())) });
+        if (vr.error) { vb.disabled = false; fehler(vr.error); return; }
+        await zustimmungenLaden(); toast('Danke, Ihre Bestätigung ist gespeichert.'); route(); return;
+      }
       if (f.id === 'fMail') {
         var mail = $('#mail').value.trim(), em = $('#mail_e');
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { em.textContent = 'Bitte eine gültige E-Mail-Adresse eingeben.'; $('#mail').setAttribute('aria-invalid', 'true'); $('#mail').focus(); return; }
