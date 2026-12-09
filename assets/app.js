@@ -416,6 +416,7 @@
       S.ocr = false; sb.rpc('darf_texterkennung').then(function (r) { S.ocr = !r.error && r.data === true; }, function () { });
       if (S.profil.rolle === 'kanzlei' || S.profil.rolle === 'vertrieb') { try { var iv = await sb.rpc('ist_verwaltung'); S.verwaltung = !iv.error && iv.data === true; } catch (x) { S.verwaltung = false; } }
       var o = await sb.from('organisation').select('*').order('name'); S.orgs = o.data || [];
+      await jahreLaden();
       nav(); route();
     } catch (e) { fehler(e); }
   }
@@ -432,6 +433,29 @@
     if (r === 'vertrieb' || (S.verwaltung && h[0] === 'vertrieb')) { if (h[0] === 'vertrieb' && h[1] === 'neu') return viewVertriebNeu(); return viewVertrieb(); }
     if (r === 'kanzlei' || (S.verwaltung && h[0] === 'kanzlei')) { if (h[0] === 'kanzlei' && h[1] === 'neu') return viewVertriebNeu('kanzlei'); if (h[0] === 'kanzlei' && h[1] === 'datev') return viewDatev(); if (h[0] === 'kanzlei' && h[1]) return viewFall(h[1]); return viewKanzlei(); }
     if (r === 'admin') return viewAdmin();
+  }
+
+  /* ---------- Steuerjahre ---------- */
+  // Ein Steuerjahr ist freigeschaltet, wenn die Zeilen der Anlage V mit dem endgültigen amtlichen Vordruck abgeglichen sind.
+  // Erfassen geht in jedem Jahr, freigeben kann die Kanzlei erst danach.
+  async function jahreLaden() {
+    try { var r = await sb.rpc('steuerjahre'); S.jahre = r.error ? null : (r.data || []); } catch (x) { S.jahre = null; }
+  }
+  function jahrFrei(vz) {
+    if (!S.jahre) return null;
+    return S.jahre.some(function (j) { return j.jahr === +vz && j.freigegeben; });
+  }
+  function letzterVordruck() {
+    var f = (S.jahre || []).filter(function (j) { return j.freigegeben; }).map(function (j) { return j.jahr; });
+    return f.length ? Math.max.apply(null, f) : null;
+  }
+  function vordruckHinweis(vz) {
+    var lv = letzterVordruck();
+    if (jahrFrei(vz) !== false || !lv) return 'Zeilen nach dem Vordruck Anlage V ' + vz + '.';
+    return 'Vorläufig mit den Zeilen des Vordrucks Anlage V ' + lv + '. Den Vordruck ' + vz + ' gleichen wir ab, sobald er endgültig vorliegt.';
+  }
+  function jahrGesperrtText(vz) {
+    return 'Das Steuerjahr ' + vz + ' ist noch nicht freigeschaltet. Wir gleichen die Zeilen der Anlage V ' + vz + ' erst mit dem endgültigen amtlichen Vordruck ab. Bis dahin können Sie den Fall prüfen und Rückfragen stellen.';
   }
 
   /* ---------- Käufer ---------- */
@@ -621,7 +645,7 @@
     return '<section class="stack" aria-labelledby="erg"><h2 class="h2" id="erg">Ihre Anlage V ' + r.vz + '</h2>' +
       '<div class="sheet"><span class="stamp' + (freigegeben ? '' : ' draft') + '">' + (freigegeben ? 'Geprüft und freigegeben<br>' + esc(kanzleiName(a.kanzlei_id)) : 'Entwurf<br>nicht geprüft') + '</span>' +
       '<div class="stack-s" style="margin-bottom:12px"><b>' + esc([sd.vorname, sd.nachname].filter(Boolean).join(' ')) + '</b><span class="small muted">' + esc(a.objekt_bezeichnung) + (freigegeben && A.pruefung ? ', freigegeben am ' + dDE(A.pruefung.freigabe_am) : '') + '</span></div>' +
-      anlageVTabelle(r) + '<p class="tiny" style="margin-top:12px">Zeilen nach dem Vordruck Anlage V 2025. Beträge in vollen Euro.</p></div>' +
+      anlageVTabelle(r) + '<p class="tiny" style="margin-top:12px">' + vordruckHinweis(r.vz) + ' Beträge in vollen Euro.</p></div>' +
       freibetragHtml(r.freibetrag) +
       '<div class="card pad stack noprint"><h3 class="h3">So geht es weiter</h3><ol class="small" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px"><li>Speichern Sie die Anlage V als PDF.</li><li>Tragen Sie die Werte in Mein ELSTER in die Anlage V Ihrer Einkommensteuererklärung ein oder geben Sie das PDF Ihrem Steuerberater.</li><li>Für den Freibetrag stellen Sie in Mein ELSTER einen Antrag auf Lohnsteuer-Ermäßigung.</li></ol>' +
       '<div class="row"><button class="btn" type="button" data-act="pdf">PDF herunterladen</button><button class="btn ghost" type="button" data-act="drucken">Drucken</button></div></div></section>';
@@ -1333,12 +1357,14 @@
       var schnitt = fertig.length ? fertig.reduce(function (s, a) { return s + a.akte_pruefung.pruefzeit_sek; }, 0) / fertig.length : 0;
       var liste = akten.filter(function (a) { return gruppen[KTAB].indexOf(a.status) >= 0; });
       var org = meineOrg('kanzlei');
+      var offeneJahre = akten.map(function (a) { return a.vz; }).filter(function (v, i, l) { return l.indexOf(v) === i && jahrFrei(v) === false; }).sort();
+      var jahrHinweis = offeneJahre.length ? '<div class="hint gelb"><b>Steuerjahr ' + offeneJahre.join(' und ') + ' noch nicht freigeschaltet</b><span>Sie können diese Fälle schon prüfen und Rückfragen stellen. Freigeben geht erst, wenn die Zeilen der Anlage V mit dem endgültigen amtlichen Vordruck abgeglichen sind. Wir melden uns, sobald es so weit ist.</span></div>' : '';
       var einl = []; try { var er = await sb.rpc('kanzlei_einladungen'); if (!er.error) einl = er.data || []; } catch (x) { }
       var EST = { eingeladen: ['Eingeladen', 'c-grey'], in_erfassung: ['Trägt ein', 'c-info'], beauftragt: ['Beauftragt', 'c-ok'], anders_entschieden: ['Anders entschieden', 'c-grey'] };
       var einlHtml = einl.length ? '<section class="card pad stack" aria-labelledby="einlh"><h2 class="h3" id="einlh">Eingeladene Mandanten</h2><div class="tw"><table><thead><tr><th>Akte</th><th>Mandant</th><th>Wohnung</th><th>Jahr</th><th>Eingeladen</th><th>Stand</th></tr></thead><tbody>' +
         einl.map(function (a) { var st = EST[a.status] || [a.status, 'c-grey']; return '<tr><td class="mono small">' + esc(a.nummer) + '</td><td><b>' + esc(a.kaeufer_name) + '</b><br><span class="tiny">' + esc(a.kaeufer_email) + '</span></td><td>' + esc(a.objekt_bezeichnung) + '</td><td class="num">' + a.vz + '</td><td class="small">' + dDE(a.created_at) + '</td><td><span class="chip ' + st[1] + '">' + st[0] + '</span></td></tr>'; }).join('') +
         '</tbody></table></div><p class="tiny">Sobald Ihr Mandant beauftragt, steht der Fall oben unter „Zu prüfen“.</p></section>' : '';
-      mount('<div class="wrap stack"><div class="row" style="align-items:flex-end"><div class="stack-s"><span class="eyebrow">' + esc(org ? org.name : 'Kanzlei') + '</span><h1 class="title">Fälle</h1></div><span class="spacer"></span><a class="btn gold sm" href="#/kanzlei/neu">+ Mandant einladen</a><a class="btn ghost sm" href="#/kanzlei/datev">DATEV-Einstellungen</a></div>' +
+      mount('<div class="wrap stack"><div class="row" style="align-items:flex-end"><div class="stack-s"><span class="eyebrow">' + esc(org ? org.name : 'Kanzlei') + '</span><h1 class="title">Fälle</h1></div><span class="spacer"></span><a class="btn gold sm" href="#/kanzlei/neu">+ Mandant einladen</a><a class="btn ghost sm" href="#/kanzlei/datev">DATEV-Einstellungen</a></div>' + jahrHinweis +
         '<div class="kpis"><div class="card kpi dark"><strong>' + zahl('pruefen') + '</strong><span>warten auf Prüfung</span></div><div class="card kpi"><strong>' + zahl('rueckfrage') + '</strong><span>Rückfrage beim Käufer</span></div><div class="card kpi"><strong>' + zahl('fertig') + '</strong><span>freigegeben</span></div><div class="card kpi"><strong>' + (schnitt ? mmss(schnitt) : '0:00') + '</strong><span>Prüfzeit im Schnitt, Minuten</span></div></div>' +
         '<div class="card pad"><div class="tabs" role="tablist">' + [['pruefen', 'Zu prüfen'], ['rueckfrage', 'Rückfrage'], ['sonderfall', 'Sonderfälle'], ['fertig', 'Freigegeben']].map(function (t) { return '<button role="tab" type="button" data-act="ktab" data-v="' + t[0] + '" aria-selected="' + (KTAB === t[0]) + '">' + t[1] + ' <span class="muted">' + zahl(t[0]) + '</span></button>'; }).join('') + '</div>' +
         (liste.length ? '<div class="tw"><table><thead><tr><th>Akte</th><th>Käufer</th><th>Wohnung</th><th>Jahr</th><th>Seit</th><th class="r">Prüfzeit</th></tr></thead><tbody>' +
@@ -1451,6 +1477,7 @@
       ['eingabe.erwerb.gebaeudeanteil', 'eingabe.erwerb.afaMethode', 'eingabe.erwerb.kaufpreis', 'eingabe.erwerb.nebenkosten', 'eingabe.erwerb.fertigJahr', 'eingabe.erwerb.baubeginn', 'eingabe.miete.kaltMonat', 'eingabe.miete.umlagenMonat', 'eingabe.finanzierung.darlehen.0.zinsenLautBescheinigung', 'eingabe.finanzierung.geldbeschaffungskosten', 'eingabe.hausgeld.monat', 'eingabe.hausgeld.umlagefaehigMonat', 'eingabe.hausgeld.ruecklageMonat', 'eingabe.erwerb.ruecklageImKaufpreis', 'eingabe.objekt.wohnflaeche', 'eingabe.erwerb.sonderAfA7b', 'eingabe.erwerb.bauantrag', 'eingabe.erwerb.eh40qng', 'eingabe.erwerb.rndGutachten', 'eingabe.erwerb.restnutzungsdauer', 'eingabe.erwerb.bodenrichtwert', 'eingabe.erwerb.grundstueckQm', 'eingabe.erwerb.meaZaehler'].map(function (p) { var f = Object.assign({}, feldDef(p)); delete f.h; return feldHtml(f, A.daten, null, 'k' + p.replace(/\W/g, '_')); }).join('') +
       '</div><p class="tiny" id="saved" aria-live="polite">Änderungen werden gespeichert und protokolliert.</p></form></details>' : '';
     var blockiert = res && res.freigabe && !res.freigabe.moeglich;
+    var jahrZu = jahrFrei(a.vz) === false;
     if (res) PDF_STAND = { r: res, frei: frei };
     mount('<div class="wrap stack"><a class="link small" href="#/kanzlei">← Alle Fälle</a>' +
       '<div class="row" style="align-items:flex-end"><div class="stack-s"><span class="eyebrow">' + esc(a.nummer) + ', Anlage V ' + a.vz + '</span><h1 class="title">' + esc(a.kaeufer_name) + '</h1><span class="muted">' + esc(a.objekt_bezeichnung) + '</span></div><span class="spacer"></span>' + statusChip(a.status) + (a.status === 'in_pruefung' ? '<span class="timer" id="timer">Prüfzeit ' + mmss((A.pruefung && A.pruefung.pruefzeit_sek) || 0) + '</span>' : '') + '</div>' +
@@ -1467,7 +1494,7 @@
       '<section class="card pad stack"><h2 class="h3">Unterlagen</h2>' + dokListe(A.docs, false) + '</section>' +
       '<section class="card pad stack"><h2 class="h3">Nachrichten</h2>' + (nachrichtenHtml(A.msgs, 'kanzlei') || '<p class="small muted">Noch keine Nachrichten.</p>') +
       (editierbar || a.status === 'sonderfall' ? '<form class="stack" id="fFrage"><div class="field"><label for="frage">' + (a.status === 'sonderfall' ? 'Nachricht oder Angebot an den Käufer' : 'Rückfrage an den Käufer') + '</label><textarea class="ta" id="frage" rows="3" required></textarea></div><button class="btn sec" type="submit"' + (a.status === 'rueckfrage' ? ' disabled' : '') + '>Senden</button></form>' : '') + '</section>' +
-      (a.status === 'in_pruefung' ? '<div class="card pad stack"><button class="btn gold block" type="button" data-act="freigeben"' + (blockiert ? ' disabled' : '') + '>Anlage V freigeben</button>' + (blockiert ? '<p class="tiny">Erst alle roten Hinweise prüfen und abhaken.</p>' : '<p class="tiny">Der Käufer bekommt die Anlage V und die Zahlen für den Freibetrag. Ihre Freigabe wird mit Datum und Rechenstand gespeichert.</p>') + '</div>' : '') +
+      (a.status === 'in_pruefung' ? '<div class="card pad stack"><button class="btn gold block" type="button" data-act="freigeben"' + (blockiert || jahrZu ? ' disabled' : '') + '>Anlage V freigeben</button>' + (jahrZu ? '<p class="tiny">' + jahrGesperrtText(a.vz) + '</p>' : blockiert ? '<p class="tiny">Erst alle roten Hinweise prüfen und abhaken.</p>' : '<p class="tiny">Der Käufer bekommt die Anlage V und die Zahlen für den Freibetrag. Ihre Freigabe wird mit Datum und Rechenstand gespeichert.</p>') + '</div>' : '') +
       (frei && res ? datevKarte() : '') +
       (frei && A.pruefung ? '<div class="row"><button class="btn sec" type="button" data-act="pdf">PDF der Anlage V</button></div><div class="note ok"><span class="ic" aria-hidden="true">✓</span><span><b>Freigegeben am ' + dDE(A.pruefung.freigabe_am) + '</b>Prüfzeit ' + mmss(A.pruefung.pruefzeit_sek) + ' Minuten. Rechenkern ' + esc(A.pruefung.kern_version || '') + '.</span></div>' : '') +
       '</div></div></div>', a.kaeufer_name);
@@ -1520,6 +1547,27 @@
             '<div class="inp" style="width:150px"><select data-act="anfrStatus" data-id="' + a.id + '" aria-label="Stand der Anfrage von ' + esc(a.name) + '">' + [['neu', 'Neu'], ['in_arbeit', 'In Arbeit'], ['erledigt', 'Erledigt']].map(function (o) { return '<option value="' + o[0] + '"' + (a.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></li>';
         }).join('') + '</ul>' : '<p class="small muted">Noch keine Anfragen. Das Formular steht auf der Landingpage im Abschnitt Kontakt.</p>') + '</section>';
       S.orgs = orgs;
+      await jahreLaden();
+      var jetztJ = new Date().getFullYear();
+      var jliste = (S.jahre || []).slice();
+      [jetztJ - 1, jetztJ].forEach(function (y) { if (!jliste.some(function (j) { return j.jahr === y; })) jliste.push({ jahr: y, freigegeben: false }); });
+      jliste.sort(function (a, b) { return a.jahr - b.jahr; });
+      var jOffen = jliste.filter(function (j) { return !j.freigegeben; });
+      var jahreHtml = '<section class="card pad stack" id="steuerjahre" aria-labelledby="sjh"><div class="row"><h2 class="h3" id="sjh">Steuerjahre</h2><span class="spacer"></span><span class="chip ' + (jOffen.length ? 'c-gold' : 'c-ok') + '">' + (jOffen.length ? jOffen.length + ' offen' : 'alles abgeglichen') + '</span></div>' +
+        '<p class="small">Die Zeilen der Anlage V ändern sich von Jahr zu Jahr teilweise. Erfassen können Kunden in jedem Jahr, freigeben kann die Kanzlei ein Jahr aber erst, wenn es hier freigeschaltet ist.</p>' +
+        '<div class="tw"><table><thead><tr><th>Jahr</th><th>Stand</th><th>Abgeglichen</th><th>Notiz</th></tr></thead><tbody>' + jliste.map(function (j) {
+          return '<tr><td class="num"><b>' + j.jahr + '</b></td><td><span class="chip ' + (j.freigegeben ? 'c-ok">Freigeschaltet' : 'c-gold">Abgleich offen') + '</span></td><td class="small">' + (j.freigegeben ? esc(j.geprueft_von || '') + (j.geprueft_am ? ', ' + dDE(j.geprueft_am) : '') : '–') + '</td><td class="small muted">' + esc(j.notiz || '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        jOffen.map(function (j) {
+          return '<details class="card pad"><summary class="h3" style="cursor:pointer">Steuerjahr ' + j.jahr + ' freischalten</summary><form class="stack" id="fJahr" data-jahr="' + j.jahr + '" novalidate style="margin-top:14px">' +
+            '<p class="small">Das geht erst, wenn der amtliche Vordruck Anlage V ' + j.jahr + ' endgültig vorliegt. Meist ist das zu Beginn des Folgejahres der Fall. Bitte vorher mit Marvin oder Florian abstimmen und die Review-Liste ergänzen.</p>' +
+            '<label class="check"><input type="checkbox" id="j_z" required> <span class="small">Jede Zeile im Portal stimmt mit dem endgültigen Vordruck Anlage V ' + j.jahr + ' und der Anleitung dazu überein.</span></label>' +
+            '<label class="check"><input type="checkbox" id="j_a" required> <span class="small">Geänderte Zeilennummern sind im Rechenkern, in der Anlage-V-Ansicht, im PDF und in der DATEV-Zuordnung angepasst.</span></label>' +
+            '<div class="grid2"><div class="field"><label for="j_von">Abgeglichen von</label><div class="inp"><input id="j_von" required placeholder="Marvin Bauer"></div></div>' +
+            '<div class="field"><label for="j_notiz">Notiz (freiwillig)</label><div class="inp"><input id="j_notiz" placeholder="z. B. Zeile 21 neu, Rest unverändert"></div></div></div>' +
+            '<button class="btn gold" type="submit">Steuerjahr ' + j.jahr + ' freischalten</button></form></details>';
+        }).join('') + '</section>';
+      var jahrErinnerung = jOffen.length ? '<div class="hint gelb"><b>Erinnerung: Anlage V ' + jOffen.map(function (j) { return j.jahr; }).join(' und ') + ' noch nicht abgeglichen</b><span>Bevor die Kanzleien Fälle aus diesem Jahr freigeben können, müssen die Zeilen mit dem endgültigen amtlichen Vordruck abgeglichen werden. <button type="button" class="link" data-act="zuJahren" style="background:none;border:0;padding:0;font:inherit;cursor:pointer">Zu den Steuerjahren</button></span></div>' : '';
       var oname = function (id) { var o = orgs.filter(function (x) { return x.id === id; })[0]; return o ? o.name : '–'; };
       var akten = ueb.filter(function (u) { return u.status; }).reduce(function (s, u) { return s + u.anzahl; }, 0);
       var em = String(S.profil.email || ''), at = em.indexOf('@'), alias = function (r) { return at > 0 ? em.slice(0, at).split('+')[0] + '+' + r + em.slice(at) : r; };
@@ -1527,7 +1575,7 @@
       var probe = '<section class="hero"><span class="eyebrow">Ansichten ausprobieren</span><h2 class="h2" style="color:#fff">So sieht es für Ihre Kunden aus</h2>' +
         '<p class="small">Die Vorschau zeigt jede Ansicht mit Beispieldaten, gespeichert wird nichts. Mit „Selbst eingeben“ arbeiten Sie mit Ihrem eigenen Zugang in der jeweiligen Rolle und speichern echt. Dafür gibt es einen internen Testvertrieb und eine interne Testkanzlei, die Kunden nicht sehen.</p>' +
         '<div class="grid3">' + rollen.map(function (r) { return '<div class="stack-s" style="background:#222;border-radius:16px;padding:16px"><b style="color:var(--y)">' + r[1] + '</b><span class="small">' + r[2] + '</span><div class="row"><a class="btn sm" href="' + ({ kaeufer: '#/wohnungen', vertrieb: '#/vertrieb', kanzlei: '#/kanzlei' })[r[0]] + '">' + (r[0] === 'kanzlei' ? (S.profil.rolle === 'kanzlei' ? 'Meine Fälle' : 'Selbst prüfen') : 'Selbst eingeben') + '</a><a class="btn sec sm" href="?demo=' + r[0] + '#/" target="_blank" rel="noopener">Vorschau öffnen</a></div></div>'; }).join('') + '</div></section>';
-      mount('<div class="wrap stack"><div class="stack-s"><span class="eyebrow">Betrieb</span><h1 class="title">Verwaltung</h1><p class="muted">Hier legen Sie Vertriebe und Kanzleien an und laden Mitarbeiter ein. Steuerdaten sind hier nicht sichtbar.</p></div>' + anfrHtml + probe +
+      mount('<div class="wrap stack"><div class="stack-s"><span class="eyebrow">Betrieb</span><h1 class="title">Verwaltung</h1><p class="muted">Hier legen Sie Vertriebe und Kanzleien an und laden Mitarbeiter ein. Steuerdaten sind hier nicht sichtbar.</p></div>' + jahrErinnerung + anfrHtml + jahreHtml + probe +
         '<div class="kpis"><div class="card kpi"><strong>' + orgs.filter(function (o) { return o.typ === 'vertrieb'; }).length + '</strong><span>Vertriebe</span></div><div class="card kpi"><strong>' + orgs.filter(function (o) { return o.typ === 'kanzlei'; }).length + '</strong><span>Kanzleien</span></div><div class="card kpi"><strong>' + team.length + '</strong><span>Teammitglieder</span></div></div>' +
         '<div class="split"><section class="card pad stack"><h2 class="h3">Organisationen</h2><div class="tw"><table><thead><tr><th>Name</th><th>Typ</th><th>Ort</th></tr></thead><tbody>' + orgs.map(function (o) { return '<tr><td><b>' + esc(o.name) + '</b></td><td>' + esc(o.typ) + '</td><td class="small">' + esc(o.anschrift || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
         '<form class="stack" id="fOrg"><h3 class="h3">Neue Organisation</h3><div class="grid2"><div class="field"><label for="o_name">Name</label><div class="inp"><input id="o_name" required></div></div><div class="field"><label for="o_typ">Typ</label><div class="inp"><select id="o_typ"><option value="vertrieb">Vertrieb</option><option value="kanzlei">Kanzlei</option><option value="hausverwaltung">Hausverwaltung</option></select></div></div></div><div class="field"><label for="o_ort">Anschrift oder Ort</label><div class="inp"><input id="o_ort"></div></div><button class="btn sec" type="submit">Anlegen</button></form></section>' +
@@ -1691,11 +1739,13 @@
       if (act === 'ocrZu') { ocrSchliessen(); return; }
       if (act === 'ocrUebernehmen') { ocrUebernehmen(); return; }
       if (act === 'drucken') { window.print(); if (A.akte && A.akte.status === 'freigegeben') sb.rpc('kaeufer_abschliessen', { p_akte: A.akte.id }).then(function () { }); return; }
+      if (act === 'zuJahren') { var sj = document.getElementById('steuerjahre'); if (sj) { sj.scrollIntoView({ behavior: 'smooth' }); var dd = sj.querySelector('details'); if (dd) dd.open = true; } return; }
       if (act === 'ktab') { KTAB = b.dataset.v; viewKanzlei(); return; }
       if (act === 'fallOeffnen') { location.hash = '#/kanzlei/' + b.dataset.id; return; }
       if (act === 'freigeben') {
         var r = rechne(A.daten, A.akte.vz, K.quittiert);
         if (!r || !r.freigabe.moeglich) { toast('Erst alle roten Hinweise prüfen.', true); return; }
+        if (jahrFrei(A.akte.vz) === false) { toast(jahrGesperrtText(A.akte.vz), true); return; }
         b.disabled = true; b.textContent = 'Wird freigegeben …';
         await stopTimer();
         q(await sb.rpc('kanzlei_freigeben', { p_akte: A.akte.id, p_ergebnis: JSON.parse(JSON.stringify(r)), p_kern_version: Kern.version, p_quittiert: K.quittiert }));
@@ -1864,6 +1914,13 @@
         Object.keys(konten).forEach(function (z) { if (!/^\d{4,9}$/.test(konten[z])) falsch.push('Konto Zeile ' + z); });
         if (falsch.length) { toast('Bitte prüfen: ' + falsch.join(', '), true); return; }
         q(await sb.rpc('kanzlei_datev_speichern', { p_datev: cfgN })); toast('Gespeichert'); location.hash = '#/kanzlei'; return;
+      }
+      if (f.id === 'fJahr') {
+        var jj = +f.dataset.jahr, von = $('#j_von').value.trim();
+        if (!$('#j_z').checked || !$('#j_a').checked) { toast('Bitte beide Punkte des Abgleichs bestätigen.', true); return; }
+        if (von.length < 3) { toast('Bitte eintragen, wer den Abgleich gemacht hat.', true); return; }
+        q(await sb.rpc('steuerjahr_freischalten', { p_jahr: jj, p_geprueft_von: von, p_bestaetigt: true, p_notiz: $('#j_notiz').value.trim() || null }));
+        toast('Steuerjahr ' + jj + ' ist freigeschaltet.'); viewAdmin(); return;
       }
       if (f.id === 'fOrg') { q(await sb.from('organisation').insert({ name: $('#o_name').value.trim(), typ: $('#o_typ').value, anschrift: $('#o_ort').value.trim() || null })); toast('Angelegt'); viewAdmin(); return; }
       if (f.id === 'fTeam') { q(await sb.from('team_einladung').upsert({ email: $('#t_mail').value.trim().toLowerCase(), name: $('#t_name').value.trim() || null, rolle: $('#t_rolle').value, organisation_id: $('#t_org').value })); toast('Eingeladen. Die Person meldet sich einfach mit ihrer E-Mail an.'); viewAdmin(); return; }

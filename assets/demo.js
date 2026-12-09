@@ -156,6 +156,9 @@
     },
     kanzlei_datev: function () { return DB.datev || {}; },
     kanzlei_datev_speichern: function (p) { DB.datev = p.p_datev; },
+    // In der Vorschau sind alle Jahre freigeschaltet, damit sich jeder Fall freigeben lässt.
+    steuerjahre: function () { return DB.steuerjahr || (DB.steuerjahr = [2024, 2025, 2026].map(function (j) { return { jahr: j, freigegeben: true, geprueft_von: 'Vorschau', geprueft_am: jetzt(), notiz: null }; })); },
+    steuerjahr_freischalten: function (p) { var l = RPC.steuerjahre(), j = l.filter(function (x) { return x.jahr === p.p_jahr; })[0]; if (!j) l.push(j = { jahr: p.p_jahr }); j.freigegeben = true; j.geprueft_von = p.p_geprueft_von; j.geprueft_am = jetzt(); j.notiz = p.p_notiz; },
     anfragen_liste: function () { return DB.anfrage || []; },
     anfrage_status: function (p) { (DB.anfrage || []).forEach(function (a) { if (a.id === p.p_id) a.status = p.p_status; }); }
   };
