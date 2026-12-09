@@ -22,7 +22,7 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '0.2.0';
+  var VERSION = '0.2.1';
 
   /* ---------- Hilfen ---------- */
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
@@ -392,7 +392,7 @@
   /* ---------- Sonderfälle ---------- */
   function sonderfaelle(i) {
     var o = i.objekt || {}, e = i.erwerb || {}, s = [];
-    if (o.nutzung === 'ferienwohnung' || o.ferienwohnung) s.push('Ferienwohnung (Anlage V-FeWo)');
+    if (o.nutzung === 'ferienwohnung' || o.nutzung === 'fewo' || o.ferienwohnung) s.push('Ferienwohnung (Anlage V-FeWo)');
     if (o.nutzung === 'kurzfristig' || o.kurzfristig) s.push('kurzfristige Vermietung');
     if (o.anAngehoerige) s.push('Vermietung an Angehörige (§ 21 Abs. 2 EStG)');
     if (num(o.eigengenutztQm) > 0) s.push('teilweise Eigennutzung');

@@ -1426,7 +1426,7 @@
     var kopf = ['"EXTF"', 700, 21, '"Buchungsstapel"', 13, erzeugt, '', '"WN"', '"Wohnnetto"', '""', cfg.beraternummer, mandant, a.vz + '0101', cfg.sachkontenlaenge || 4, a.vz + '0101', a.vz + '1231', t(('Anlage V ' + a.nummer).slice(0, 30)), '""', 1, 0, 0, '"EUR"', '', '""', '', '', '""', '""', '', '', '""'];
     var spalten = ['Umsatz (ohne Soll/Haben-Kz)', 'Soll/Haben-Kennzeichen', 'WKZ Umsatz', 'Kurs', 'Basis-Umsatz', 'WKZ Basis-Umsatz', 'Konto', 'Gegenkonto (ohne BU-Schlüssel)', 'BU-Schlüssel', 'Belegdatum', 'Belegfeld 1', 'Belegfeld 2', 'Skonto', 'Buchungstext'];
     var zeilen = r.zeilen.filter(function (l) { return (l.art === 'E' || l.art === 'W') && l.betrag; }).map(function (l) {
-      return [Math.abs(Number(l.betrag)).toFixed(2).replace('.', ','), t(l.art === 'E' ? 'H' : 'S'), t('EUR'), '', '', '', k[datevSchluessel(l.zeile)], cfg.gegenkonto, '', '3112', t(a.nummer), '', '', t(('Zeile ' + l.zeile + ' ' + l.feld).slice(0, 60))].join(';');
+      return [Math.abs(Number(l.betrag)).toFixed(2).replace('.', ','), t((l.art === 'E') !== (Number(l.betrag) < 0) ? 'H' : 'S'), t('EUR'), '', '', '', k[datevSchluessel(l.zeile)], cfg.gegenkonto, '', '3112', t(a.nummer), '', '', t(('Zeile ' + l.zeile + ' ' + l.feld).slice(0, 60))].join(';');
     });
     return [kopf.join(';'), spalten.join(';')].concat(zeilen).join('\r\n') + '\r\n';
   }
@@ -1466,7 +1466,7 @@
     var res = frei && A.pruefung && A.pruefung.ergebnis ? A.pruefung.ergebnis : r;
     var editierbar = a.status === 'in_pruefung' || a.status === 'rueckfrage';
     var zeilen = res ? res.zeilen.filter(function (l) { return (l.art === 'E' || l.art === 'W') && l.betrag; }).map(function (l) {
-      return '<tr><td class="zl">' + esc(l.zeile) + '</td><td>' + esc(l.feld) + '<div class="rw">' + esc(l.rechenweg || '') + '</div></td><td class="small muted">' + esc(l.quelle || '') + '</td><td class="r">' + (l.art === 'W' ? '−' : '') + nf0.format(l.betrag) + ' €</td><td class="kp">' + kopierKnopf(l.betrag, l.zeile) + '</td></tr>';
+      return '<tr><td class="zl">' + esc(l.zeile) + '</td><td>' + esc(l.feld) + '<div class="rw">' + esc(l.rechenweg || '') + '</div></td><td class="small muted">' + esc(l.quelle || '') + '</td><td class="r">' + (l.art === 'W' ? '−' : '') + nf0.format(l.betrag) + ' €</td><td class="kp">' + kopierKnopf(l.betrag, l.zeile, l.art === 'E') + '</td></tr>';
     }).join('') + '<tr class="sum"><td class="zl">85</td><td>Einkünfte aus Vermietung</td><td></td><td class="r">' + nf0.format(res.summen.ueberschuss) + ' €</td><td class="kp">' + kopierKnopf(res.summen.ueberschuss, '85', true) + '</td></tr>' : '';
     var hinweise = res ? res.hinweise.filter(function (h) { return h.ampel !== 'ok' || true; }).map(function (h) {
       var q_ = K.quittiert.indexOf(h.id) >= 0;
