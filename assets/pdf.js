@@ -29,7 +29,7 @@
   Doc.prototype.rechts = function (xr, y, s, size, fett, c) { this.text(xr - breite(s, size, fett), y, s, size, fett, c); };
   Doc.prototype.rect = function (x, y, w, h, c) { this.ops.push(farbe(c) + ' rg ' + x.toFixed(2) + ' ' + y.toFixed(2) + ' ' + w.toFixed(2) + ' ' + h.toFixed(2) + ' re f'); };
   Doc.prototype.linie = function (x1, y1, x2, y2, c, d) { this.ops.push(farbe(c) + ' RG ' + (d || 0.6) + ' w ' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' m ' + x2.toFixed(2) + ' ' + y2.toFixed(2) + ' l S'); };
-  Doc.prototype.platz = function (h) { if (this.y - h < RAND + 40) { this.neueSeite(); return true; } return false; };
+  Doc.prototype.platz = function (h) { if (this.y - h < RAND + 16) { this.neueSeite(); return true; } return false; };
   Doc.prototype.absatz = function (x, s, size, maxB, fett, c, abstand) {
     var worte = String(s).split(/\s+/), zeilen = [], zeile = [], self = this, lh = size * 1.4;
     worte.forEach(function (w) { var test = zeile.concat(w).join(' '); if (breite(test, size, fett) > maxB && zeile.length) { zeilen.push(zeile); zeile = [w]; } else zeile.push(w); });
@@ -99,7 +99,7 @@
       return y;
     };
     var y1 = spalte(RAND, 'STEUERPFLICHTIGE PERSON', [info.name, info.steuerId ? 'Steuer-ID ' + info.steuerId : '', info.steuernummer ? 'Steuernummer ' + info.steuernummer : '', info.anschrift]);
-    var y2 = spalte(RAND + breiteText / 2, 'WOHNUNG', [info.objekt, info.nummer ? 'Akte ' + info.nummer : '', 'Steuerjahr ' + info.vz]);
+    var y2 = spalte(RAND + breiteText / 2, 'WOHNUNG', [info.objekt, info.nummer ? 'Akte ' + info.nummer : '', 'Steuerjahr ' + info.vz, info.partner ? 'Miteigentum mit ' + info.partner : '']);
     d.y = Math.min(y1, y2) - 12;
 
     // Allgemeine Angaben aus den Zeilen 7 bis 12, zweispaltig
@@ -145,7 +145,7 @@
     Wk.forEach(function (l) { zeile(l.zeile, l.feld, l.betrag); });
     zeile('83', 'Summe der Werbungskosten', r.summen.werbungskosten, true);
     zeile('85', 'Überschuss der Einnahmen über die Werbungskosten', r.summen.ueberschuss, true);
-    if (r.summen.personB) { zeile('86', 'Anteil Person A', r.summen.personA); zeile('86', 'Anteil Person B', r.summen.personB); }
+    if (r.summen.personB) { zeile('86', 'Anteil ' + (info.name || 'Person A'), r.summen.personA); zeile('86', 'Anteil ' + (info.partner || 'Person B'), r.summen.personB); }
     d.y -= 6;
     d.absatz(RAND, 'Zeilennummern nach dem Vordruck Anlage V. Beträge in vollen Euro, Einnahmen abgerundet und Werbungskosten aufgerundet.', 7.5, breiteText, false, GRAU, 14);
 

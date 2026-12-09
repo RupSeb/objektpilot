@@ -19,7 +19,7 @@
     e.hausgeld = { monat: 290, ruecklageMonat: 35, verwaltungMonat: 30, umlagefaehigMonat: 150 }; e.personen = { grenzsteuersatz: 0.42 };
     return Object.assign(e, extra || {});
   }
-  var FC = { art: 'neubau', nutzung: 'dauer', wohnungen: '1', angestellt: 'ja', sonderfall: false };
+  var FC = { art: 'neubau', nutzung: 'dauer', eigentum: 'allein', wohnungen: '1', angestellt: 'ja', sonderfall: false };
   var ALLE = { fallcheck: true, wohnung: true, miete: true, finanzierung: true, hausgeld: true, unterlagen: true, person: true };
 
   function startDaten() {

@@ -22,7 +22,7 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '0.2.2';
+  var VERSION = '0.2.3';
 
   /* ---------- Hilfen ---------- */
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
@@ -734,7 +734,10 @@
     var anteilA = pers.anteilA != null ? num(pers.anteilA) : 1;
     var pA = kfm(ueberschuss * anteilA), pB = ueberschuss - pA;
     zeile('86A', 'Zurechnung Person A', pA, 'S', pct(anteilA));
-    if (anteilA < 1) zeile('86B', 'Zurechnung Person B', pB, 'S', pct(1 - anteilA));
+    if (anteilA < 1) {
+      zeile('86B', 'Zurechnung Person B', pB, 'S', pct(1 - anteilA));
+      hinweis('P30', 'info', 'Miteigentum von Ehegatten', 'Überschuss zu ' + pct(anteilA) + ' Person A und zu ' + pct(1 - anteilA) + ' Person B zugerechnet, nach den Anteilen im Grundbuch. Bei Zusammenveranlagung ist in der Regel keine gesonderte Feststellung nötig. Bei Einzelveranlagung bitte prüfen.', '§ 180 Abs. 3 Satz 1 Nr. 2 AO');
+    }
 
     if (monate === 0 && vz === kaufjahr) hinweis('P08', 'gelb', 'Keine Mietmonate', 'Im Jahr wurde keine Miete erfasst. Vermietungsabsicht dokumentieren.', '');
     if (kaltJahr === 0 && monate > 0) hinweis('P08b', 'gelb', 'Leerstand', 'Keine Mieteinnahmen trotz ' + monate + ' Besitzmonaten. Vermietungsabsicht und Bemühungen nachweisen.', 'BFH zur Einkünfteerzielungsabsicht');

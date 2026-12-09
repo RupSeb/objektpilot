@@ -210,6 +210,13 @@
       { p: 'stammdaten.finanzamt', l: 'Zuständiges Finanzamt', t: 'text', h: 'Das Finanzamt Ihres Wohnorts. Wenn Sie es nicht wissen, leer lassen.' },
       { p: 'stammdaten.steuernummer', l: 'Steuernummer', t: 'text', h: 'Nur wenn Sie schon eine haben, zum Beispiel aus einem Steuerbescheid.' }
     ],
+    partner: [
+      { p: 'stammdaten.partner.vorname', l: 'Vorname', t: 'text', req: 1 },
+      { p: 'stammdaten.partner.nachname', l: 'Nachname', t: 'text', req: 1 },
+      { p: 'stammdaten.partner.geburtsdatum', l: 'Geburtsdatum', t: 'date' },
+      { p: 'stammdaten.partner.steuerId', l: 'Steuerliche Identifikationsnummer', t: 'steuerid' },
+      { p: 'eingabe.personen.anteilA', l: 'Ihr Anteil an der Wohnung', t: 'pct', req: 1, h: 'Steht im Grundbuch oder im Kaufvertrag. Gehört die Wohnung Ihnen beiden je zur Hälfte, tragen Sie 50 ein.' }
+    ],
     einkommen: [
       { p: 'eingabe.personen.einkommen.brutto', l: 'Bruttoarbeitslohn im Jahr', t: 'eur', h: 'Lohnsteuerbescheinigung Zeile 3 oder die Jahressumme „Steuer-Brutto“ auf Ihrer Dezember-Abrechnung. Damit rechnen wir Ihre Ersparnis genau statt geschätzt.' },
       { p: 'eingabe.personen.einkommen.rv', l: 'Rentenversicherung, Ihr Anteil im Jahr', t: 'eur', h: 'Lohnsteuerbescheinigung Zeile 23a.' },
@@ -246,7 +253,7 @@
   }
   function ico(k, cls) { return '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (IC[k] || '') + '</svg>'; }
   var ABS = [
-    { k: 'fallcheck', t: 'Passt Ihr Fall?', s: 'Vier kurze Fragen, eine Minute' },
+    { k: 'fallcheck', t: 'Passt Ihr Fall?', s: 'Fünf kurze Fragen, eine Minute' },
     { k: 'wohnung', t: 'Wohnung und Kauf', s: 'Kaufpreis, Übergabe, Gebäudeanteil' },
     { k: 'miete', t: 'Mieteinnahmen', s: 'Kaltmiete und Nebenkosten' },
     { k: 'finanzierung', t: 'Finanzierung', s: 'Darlehen und Zinsen' },
@@ -513,6 +520,7 @@
     e.vz = vz;
     e.objekt = Object.assign({ nutzung: 'dauer', anAngehoerige: false, eigengenutztQm: 0, ustOption: false, denkmal: false }, e.objekt || {});
     e.personen = Object.assign({ anteilA: 1 }, e.personen || {});
+    if ((daten.fallcheck || {}).eigentum !== 'ehe' || !(e.personen.anteilA > 0 && e.personen.anteilA < 1)) e.personen.anteilA = 1;
     e.inventar = (e.inventar || []).filter(function (x) { return x && x.ak > 0; }).map(function (x) { return Object.assign({ bezeichnung: 'Einbauküche', imKaufpreis: true, nutzungsdauer: 10 }, x); });
     (e.wirtschaftsgueter || []).forEach(function (x) {
       if (x && x.brutto > 0 && x.anschaffung) e.inventar.push({ bezeichnung: x.bezeichnung || 'Wirtschaftsgut', ak: x.brutto, netto: Math.round(x.brutto / 1.19 * 100) / 100, anschaffung: x.anschaffung, nutzungsdauer: +x.nutzungsdauer || 10, imKaufpreis: false });
@@ -690,6 +698,7 @@
       freigegeben: PDF_STAND.frei, freigabeAm: A.pruefung && A.pruefung.freigabe_am ? dDE(A.pruefung.freigabe_am) : '',
       kernVersion: (A.pruefung && A.pruefung.kern_version) || Kern.version,
       steuernummer: sd.steuernummer,
+      partner: r.summen.personB && sd.partner ? [sd.partner.vorname, sd.partner.nachname].filter(Boolean).join(' ') : '',
       allgemein: allgemeineAngaben(A.daten, a).filter(function (z) { return z[2] && ['1', '2', '3', '4 und 5'].indexOf(z[0]) < 0; }).map(function (z) {
         var kurz = { 'Davon selbst genutzt oder unentgeltlich überlassen': 'Selbst genutzt, unentgeltlich', 'Davon als Ferienwohnung genutzt': 'Davon Ferienwohnung', 'Als Ferienwohnung genutzt': 'Ferienwohnung', 'Bauantrag oder Baubeginn vom': 'Bauantrag, Baubeginn' }[z[1]];
         return [z[0], kurz || z[1], z[2]];
@@ -784,14 +793,14 @@
       else if (k === 'miete') body = mieteHtml();
       else if (k === 'hausgeld') body = kostenHtml();
       else body = '<div class="stack">' + (k === 'wohnung' ? '<div class="grid2">' + F.wohnung.slice(0, 2).map(function (f) { return feldHtml(f, A.daten, A.daten.vom_vertrieb); }).join('') + '</div>' + gruppiert(F.wohnung.slice(2).filter(function (f) { var art = (A.daten.fallcheck || {}).art; return (!f.neubau || art === 'neubau' || get(A.daten, 'eingabe.erwerb.sonderAfA7b') === 'ja'); })) :
-        k === 'person' ? '<div class="grid2">' + F.person.slice(0, 2).map(function (f) { return feldHtml(f, A.daten); }).join('') + '</div>' + feldHtml(F.person[2], A.daten) + feldHtml(F.person[3], A.daten) + '<div class="grid2">' + F.person.slice(4, 6).map(function (f) { return feldHtml(f, A.daten); }).join('') + '</div>' + F.person.slice(6).map(function (f) { return feldHtml(f, A.daten); }).join('') + ((A.daten.fallcheck || {}).angestellt === 'nein' ? feldHtml(Object.assign({}, F.einkommen[9], { l: 'Ihr Grenzsteuersatz' }), A.daten) : einkommenHtml(A.daten)) :
+        k === 'person' ? '<div class="grid2">' + F.person.slice(0, 2).map(function (f) { return feldHtml(f, A.daten); }).join('') + '</div>' + feldHtml(F.person[2], A.daten) + feldHtml(F.person[3], A.daten) + '<div class="grid2">' + F.person.slice(4, 6).map(function (f) { return feldHtml(f, A.daten); }).join('') + '</div>' + F.person.slice(6).map(function (f) { return feldHtml(f, A.daten); }).join('') + partnerHtml() + ((A.daten.fallcheck || {}).angestellt === 'nein' ? feldHtml(Object.assign({}, F.einkommen[9], { l: 'Ihr Grenzsteuersatz' }), A.daten) : einkommenHtml(A.daten)) :
           F[k].map(function (f) { return feldHtml(f, A.daten, A.daten.vom_vertrieb); }).join('')) + '</div>';
       var intro = {
         wohnung: 'Die meisten Angaben stehen im Kaufvertrag.' + (a.vertrieb_id ? ' Was Ihr Vertrieb schon eingetragen hat, ist markiert. Bitte prüfen Sie es kurz.' : ' Unter jedem Feld steht, wo Sie die Zahl finden.'),
         miete: 'Laut Mietvertrag. Gerechnet wird ab dem Übergang der Wohnung.',
         finanzierung: 'Laut Darlehensvertrag. Tilgung spielt für die Steuer keine Rolle, nur die Zinsen.',
         hausgeld: 'Das Hausgeld steht im Wirtschaftsplan Ihrer Hausverwaltung. Danach fragen wir nach Kosten, die Sie selbst bezahlt haben.',
-        person: 'Name und Anschrift braucht die Kanzlei für die Vergütungsvereinbarung und die Rechnung. Alles andere ist freiwillig.'
+        person: 'Name und Anschrift braucht die Kanzlei für die Vergütungsvereinbarung und die Rechnung. Gehört die Wohnung Ihnen beiden, fragen wir auch nach Ihrem Ehepartner und den Anteilen. Alles andere ist freiwillig.'
       }[k];
       var weiter = k === 'auftrag' ? '' : '<div class="savebar noprint"><div class="inner"><button class="btn" type="button" data-act="absWeiter" data-k="' + k + '">Speichern und weiter</button><span class="spacer"></span><span class="saved" id="saved" aria-live="polite"></span><a class="btn sec zur-uebersicht" href="#/akte/' + id + '">' + ico('stapel') + 'Zur Übersicht</a></div></div>';
       mount('<div class="wrap narrow stack">' +
@@ -888,17 +897,18 @@
   }
   function fallcheckHtml() {
     var c = A.daten.fallcheck || {};
-    var frage = function (key, label, opts) { return '<fieldset class="stack-s" style="border:0;padding:0;margin:0"><legend class="legend">' + label + '</legend><div class="choice">' + opts.map(function (o) { return '<button type="button" data-act="fc" data-k="' + key + '" data-v="' + o[0] + '" aria-pressed="' + (c[key] === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></fieldset>'; };
-    var vollst = c.nutzung && c.wohnungen && c.art && c.angestellt;
+    var frage = function (key, label, opts, hilfe) { return '<fieldset class="stack-s" style="border:0;padding:0;margin:0"><legend class="legend">' + label + '</legend>' + (hilfe ? '<p class="small muted" style="margin:0 0 6px">' + hilfe + '</p>' : '') + '<div class="choice">' + opts.map(function (o) { return '<button type="button" data-act="fc" data-k="' + key + '" data-v="' + o[0] + '" aria-pressed="' + (c[key] === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></fieldset>'; };
+    var vollst = c.nutzung && c.eigentum && c.wohnungen && c.art && c.angestellt;
     var sf = sonderfall(c);
     return '<div class="stack">' + frage('nutzung', 'Wie vermieten Sie die Wohnung?', [['dauer', 'Dauerhaft an Fremde'], ['fewo', 'Als Ferienwohnung'], ['ang', 'An Angehörige']]) +
+      frage('eigentum', 'Wem gehört die Wohnung laut Grundbuch?', [['allein', 'Mir allein'], ['ehe', 'Mir und meinem Ehepartner'], ['andere', 'Mehreren Personen oder einer GbR']], 'Eingetragene Lebenspartner zählen wie Ehepartner. Unverheiratete Paare wählen die dritte Antwort.') +
       frage('wohnungen', 'Wie viele Wohnungen vermieten Sie insgesamt?', [['1', 'Eine'], ['2-3', 'Zwei oder drei'], ['4+', 'Vier oder mehr']]) +
       frage('art', 'Was für ein Objekt ist es?', [['neubau', 'Neubau'], ['bestand', 'Bestand'], ['denkmal', 'Denkmal oder Sanierungsgebiet']]) +
       frage('angestellt', 'Sind Sie angestellt?', [['ja', 'Ja'], ['nein', 'Nein, selbstständig oder anderes']]) +
       (vollst ? (sf ? '<div class="note warn"><span class="ic" aria-hidden="true">!</span><span><b>Ihr Fall braucht eine individuelle Prüfung</b>Sie können trotzdem alles eintragen. Die Kanzlei meldet sich dann mit einem eigenen Angebot statt des Festpreises.</span></div>' :
         '<div class="note ok"><span class="ic" aria-hidden="true">✓</span><span><b>Standardfall</b>Ihre Anlage V gibt es zum Festpreis. ' + (c.angestellt === 'ja' ? 'Weil Sie angestellt sind, rechnen wir zusätzlich aus, welchen Freibetrag Sie beim Finanzamt eintragen lassen können. Dann zahlen Sie schon im laufenden Jahr weniger Lohnsteuer.' : 'Statt eines Freibetrags passt bei Ihnen eine Anpassung der Vorauszahlungen, das klärt die Kanzlei.') + '</span></div>') : '') + '</div>';
   }
-  function sonderfall(c) { return c.nutzung && (c.nutzung !== 'dauer' || c.wohnungen === '4+' || c.art === 'denkmal'); }
+  function sonderfall(c) { return c.nutzung && (c.nutzung !== 'dauer' || c.eigentum === 'andere' || c.wohnungen === '4+' || c.art === 'denkmal'); }
 
   /* 3D-Luftbild der Wohnung (Google Maps, lädt erst nach Einwilligung) */
   var MAPS = null;
@@ -1007,6 +1017,11 @@
     }
   }
 
+  function partnerHtml() {
+    if ((A.daten.fallcheck || {}).eigentum !== 'ehe') return '';
+    var f = function (x) { return feldHtml(x, A.daten); };
+    return '<div class="grid2 gruppe"><p class="legend" style="grid-column:1/-1;margin:0">Ihr Ehepartner als Miteigentümer</p>' + F.partner.slice(0, 4).map(f).join('') + '</div>' + f(F.partner[4]);
+  }
   function einkommenHtml(D) {
     var E = F.einkommen, f = function (x) { return feldHtml(x, D); };
     return '<div class="note info"><span><b>Genau statt geschätzt</b>Mit den Werten aus Ihrer Lohnsteuerbescheinigung rechnen wir Ihre Steuerersparnis exakt, mit Solidaritätszuschlag und Kirchensteuer. Alles freiwillig.</span></div>' +
@@ -1342,7 +1357,7 @@
       ['finanzierung', 'Finanzierung', [['Darlehen', e2(g('eingabe.finanzierung.darlehen.0.betrag'))], ['Sollzins', g('eingabe.finanzierung.darlehen.0.zins') != null ? nf2.format(Math.round(g('eingabe.finanzierung.darlehen.0.zins') * 10000) / 100) + '%' : ''], ['Zinsen laut Bescheinigung', e2(g('eingabe.finanzierung.darlehen.0.zinsenLautBescheinigung'))]]],
       ['hausgeld', 'Hausgeld und Kosten', [['Hausgeld im Monat', e2(g('eingabe.hausgeld.monat'))], ['Reparaturen', erh.length ? erh.length + (erh.length === 1 ? ' Rechnung, ' : ' Rechnungen, ') + eur2(erh.reduce(function (s, x) { return s + x.brutto; }, 0)) : ''], ['Möbel und Geräte', wg.length ? eur2(wg.reduce(function (s, x) { return s + x.brutto; }, 0)) : ''], ['Weitere Werbungskosten', soS ? eur2(soS) : '']]],
       ['unterlagen', 'Unterlagen', [['Hochgeladen', A.docs.length ? A.docs.length + (A.docs.length === 1 ? ' Datei' : ' Dateien') : 'keine']]],
-      ['person', 'Ihre Angaben', [['Name', [sd.vorname, sd.nachname].filter(Boolean).join(' ')], ['Anschrift', [sd.strasse, [sd.plz, sd.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')], ['Steuer-ID', sd.steuerId]]]
+      ['person', 'Ihre Angaben', [['Name', [sd.vorname, sd.nachname].filter(Boolean).join(' ')], ['Anschrift', [sd.strasse, [sd.plz, sd.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')], ['Steuer-ID', sd.steuerId], ['Ehepartner', (D.fallcheck || {}).eigentum === 'ehe' ? [(sd.partner || {}).vorname, (sd.partner || {}).nachname].filter(Boolean).join(' ') : ''], ['Ihr Anteil', (D.fallcheck || {}).eigentum === 'ehe' && g('eingabe.personen.anteilA') != null ? nf2.format(Math.round(g('eingabe.personen.anteilA') * 10000) / 100).replace(/,00$/, '') + '%' : '']]]
     ];
     return '<section class="card pad stack" aria-labelledby="zf"><h2 class="h3" id="zf">Ihre Angaben im Überblick</h2><p class="small muted">Bitte prüfen Sie alles noch einmal. Nach dem Absenden können Sie nur noch etwas ändern, wenn die Kanzlei Ihnen eine Rückfrage stellt.</p>' +
       bl.map(function (b) {
@@ -1390,7 +1405,7 @@
       if (el) { el.className = 'saved ok'; el.textContent = 'Gespeichert'; }
     } catch (e) { if (el) { el.className = 'saved'; el.textContent = 'Nicht gespeichert'; } fehler(e); }
   }, 600);
-  function feldDef(p) { var all = [].concat(F.wohnung, F.miete, F.finanzierung, F.hausgeld, F.person, F.einkommen, VRF); return all.filter(function (f) { return f.p === p; })[0]; }
+  function feldDef(p) { var all = [].concat(F.wohnung, F.miete, F.finanzierung, F.hausgeld, F.person, F.partner, F.einkommen, VRF); return all.filter(function (f) { return f.p === p; })[0]; }
   function pruefeFeld(input, final) {
     var f = feldDef(input.dataset.p) || { t: input.dataset.t, p: input.dataset.p };
     var box = input.closest('.field'), msg = box && box.querySelector('.errmsg');
@@ -1585,7 +1600,8 @@
     var editierbar = a.status === 'in_pruefung' || a.status === 'rueckfrage';
     var zeilen = res ? res.zeilen.filter(function (l) { return (l.art === 'E' || l.art === 'W') && l.betrag; }).map(function (l) {
       return '<tr><td class="zl">' + esc(l.zeile) + '</td><td>' + esc(l.feld) + '<div class="rw">' + esc(l.rechenweg || '') + '</div></td><td class="small muted">' + esc(l.quelle || '') + '</td><td class="r">' + (l.art === 'W' ? '−' : '') + nf0.format(l.betrag) + ' €</td><td class="kp">' + kopierKnopf(l.betrag, l.zeile, l.art === 'E') + '</td></tr>';
-    }).join('') + '<tr class="sum"><td class="zl">85</td><td>Einkünfte aus Vermietung</td><td></td><td class="r">' + nf0.format(res.summen.ueberschuss) + ' €</td><td class="kp">' + kopierKnopf(res.summen.ueberschuss, '85', true) + '</td></tr>' : '';
+    }).join('') + '<tr class="sum"><td class="zl">85</td><td>Einkünfte aus Vermietung</td><td></td><td class="r">' + nf0.format(res.summen.ueberschuss) + ' €</td><td class="kp">' + kopierKnopf(res.summen.ueberschuss, '85', true) + '</td></tr>' +
+      (res.summen.personB ? [['86A', 'Zurechnung ' + ([sd.vorname, sd.nachname].filter(Boolean).join(' ') || 'Person A'), res.summen.personA], ['86B', 'Zurechnung ' + ([(sd.partner || {}).vorname, (sd.partner || {}).nachname].filter(Boolean).join(' ') || 'Person B'), res.summen.personB]].map(function (x) { return '<tr><td class="zl">86</td><td>' + esc(x[1]) + '</td><td></td><td class="r">' + nf0.format(x[2]) + ' €</td><td class="kp">' + kopierKnopf(x[2], x[0], true) + '</td></tr>'; }).join('') : '') : '';
     var hinweise = res ? res.hinweise.filter(function (h) { return h.ampel !== 'ok' || true; }).map(function (h) {
       var q_ = K.quittiert.indexOf(h.id) >= 0;
       return '<div class="hint ' + h.ampel + '"><b>' + esc(h.titel) + '</b><span>' + esc(h.text) + '</span>' + (h.rechtsgrundlage ? '<span class="rg">' + esc(h.rechtsgrundlage) + '</span>' : '') +
@@ -1607,7 +1623,7 @@
       korr + rndPruefHtml(res, editierbar) +
       (get(A.daten, 'eingabe.konto.bewegungen') ? '<section class="card pad stack"><h2 class="h3">Kontoauszug</h2><div id="kontoBox">' + kontoHtml(editierbar, false) + '</div></section>' : '') +
       '<section class="card pad stack"><h2 class="h3">Steuerpflichtige Person</h2><dl class="grid2 small" style="margin:0">' +
-      [['Name', [sd.vorname, sd.nachname].filter(Boolean).join(' ')], ['Geburtsdatum', dDE(sd.geburtsdatum)], ['Anschrift', [sd.strasse, [sd.plz, sd.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')], ['Steuer-ID', sd.steuerId], ['Finanzamt', sd.finanzamt], ['Steuernummer', sd.steuernummer]].map(function (x) { return '<div><dt class="muted">' + x[0] + '</dt><dd style="margin:0"' + (x[0] === 'Steuer-ID' ? ' class="mono"' : '') + '>' + esc(x[1] || 'nicht angegeben') + '</dd></div>'; }).join('') + '</dl>' +
+      [['Name', [sd.vorname, sd.nachname].filter(Boolean).join(' ')], ['Geburtsdatum', dDE(sd.geburtsdatum)], ['Anschrift', [sd.strasse, [sd.plz, sd.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')], ['Steuer-ID', sd.steuerId], ['Finanzamt', sd.finanzamt], ['Steuernummer', sd.steuernummer]].concat((A.daten.fallcheck || {}).eigentum === 'ehe' && sd.partner ? [['Ehepartner', [sd.partner.vorname, sd.partner.nachname].filter(Boolean).join(' ')], ['Steuer-ID Ehepartner', sd.partner.steuerId]] : []).map(function (x) { return '<div><dt class="muted">' + x[0] + '</dt><dd style="margin:0"' + (x[0] === 'Steuer-ID' ? ' class="mono"' : '') + '>' + esc(x[1] || 'nicht angegeben') + '</dd></div>'; }).join('') + '</dl>' +
       (A.mandat ? '<p class="tiny">Mandat vom ' + dDE(A.mandat.vereinbart_am) + ', Festpreis ' + eur2(A.mandat.verguetung_brutto) + ' brutto</p>' : '') + '</section>' +
       '</div><div class="stack">' +
       '<section class="card pad stack" aria-labelledby="hw"><h2 class="h3" id="hw">Hinweise der Prüfung</h2>' + hinweise + '</section>' +
@@ -1761,6 +1777,8 @@
         set(A.daten, 'eingabe.objekt.nutzung', c.nutzung === 'fewo' ? 'fewo' : 'dauer');
         set(A.daten, 'eingabe.objekt.anAngehoerige', c.nutzung === 'ang');
         set(A.daten, 'eingabe.objekt.denkmal', c.art === 'denkmal');
+        set(A.daten, 'eingabe.objekt.gemeinschaft', c.eigentum === 'andere');
+        if (b.dataset.k === 'eigentum') set(A.daten, 'eingabe.personen.anteilA', c.eigentum === 'ehe' ? (get(A.daten, 'eingabe.personen.anteilA') < 1 ? get(A.daten, 'eingabe.personen.anteilA') : 0.5) : 1);
         var vorher = FK ? FK.i : 0;
         $('#fAbs').innerHTML = fallcheckHtml(); $$('.fsegs').forEach(function (x) { x.remove(); });
         fokusInit('fallcheck', true);
@@ -1837,7 +1855,7 @@
           if (!v0.length || v0.some(function (v) { return !v.von || v.kaltMonat == null; })) { toast('Bitte für jedes Mietverhältnis Beginn und Kaltmiete eintragen.', true); return; }
         }
         if (k === 'hausgeld') { var kp = kostenPruefen(); if (kp) { toast(kp, true); return; } }
-        if (k === 'fallcheck') { var cc = A.daten.fallcheck || {}; if (!(cc.nutzung && cc.wohnungen && cc.art && cc.angestellt)) { toast('Bitte beantworten Sie alle vier Fragen.', true); return; } }
+        if (k === 'fallcheck') { var cc = A.daten.fallcheck || {}; if (!(cc.nutzung && cc.eigentum && cc.wohnungen && cc.art && cc.angestellt)) { toast('Bitte beantworten Sie alle Fragen.', true); return; } }
         if (k === 'unterlagen') { var fehlt = DOKTYPEN.filter(function (t) { return t.req && !A.docs.some(function (d) { return d.typ === t.k; }); }); if (fehlt.length && !b.dataset.trotzdem) { b.dataset.trotzdem = '1'; toast('Es fehlen noch: ' + fehlt.map(function (t) { return t.t; }).join(', ') + '. Nochmal tippen, um trotzdem weiterzugehen.', true); return; } }
         if (fehl.length) {
           $('#errsum').innerHTML = '<div class="note bad" role="alert" tabindex="-1" id="errbox"><span class="ic" aria-hidden="true">!</span><span><b>Bitte prüfen Sie ' + (fehl.length === 1 ? 'ein Feld' : fehl.length + ' Felder') + '</b>' + fehl.map(function (f) { return '<a href="#f_' + f.p.replace(/\W/g, '_') + '" class="link" style="display:block">' + esc(f.l || 'Betrag oder Datum') + '</a>'; }).join('') + '</span></div>';
