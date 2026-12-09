@@ -681,6 +681,7 @@
       ['7', 'Eigentumsübergang am', er.uebergang ? dDE(er.uebergang) : ''],
       degr ? ['7', 'Bauantrag oder Baubeginn vom', (er.bauantrag || er.baubeginn) ? dDE(er.bauantrag || er.baubeginn) : ''] : null,
       ['10', 'Als Ferienwohnung genutzt', fewo ? 'Ja' : 'Nein'],
+      ['10', 'Kurzfristig vermietet', o.kurzfristig || o.nutzung === 'kurzfristig' ? 'Ja' : 'Nein'],
       ['10', 'An Angehörige vermietet', ang ? 'Ja' : 'Nein'],
       ['11', 'Gesamtwohnfläche', qm(o.wohnflaeche)],
       ['12', 'Davon selbst genutzt oder unentgeltlich überlassen', qm(o.eigengenutztQm || 0)],
@@ -700,7 +701,7 @@
       steuernummer: sd.steuernummer,
       partner: r.summen.personB && sd.partner ? [sd.partner.vorname, sd.partner.nachname].filter(Boolean).join(' ') : '',
       allgemein: allgemeineAngaben(A.daten, a).filter(function (z) { return z[2] && ['1', '2', '3', '4 und 5'].indexOf(z[0]) < 0; }).map(function (z) {
-        var kurz = { 'Davon selbst genutzt oder unentgeltlich überlassen': 'Selbst genutzt, unentgeltlich', 'Davon als Ferienwohnung genutzt': 'Davon Ferienwohnung', 'Als Ferienwohnung genutzt': 'Ferienwohnung', 'Bauantrag oder Baubeginn vom': 'Bauantrag, Baubeginn' }[z[1]];
+        var kurz = { 'Davon selbst genutzt oder unentgeltlich überlassen': 'Selbst genutzt, unentgeltlich', 'Davon als Ferienwohnung genutzt': 'Davon Ferienwohnung', 'Als Ferienwohnung genutzt': 'Ferienwohnung', 'Bauantrag oder Baubeginn vom': 'Bauantrag, Baubeginn', 'Kurzfristig vermietet': 'Kurzfristig vermietet' }[z[1]];
         return [z[0], kurz || z[1], z[2]];
       })
     });
@@ -1522,7 +1523,7 @@
   }
   /* ---------- DATEV ---------- */
   var DATEV_ZEILEN = [['13', 'Mieteinnahmen Wohnung', 'E'], ['20', 'Umlagen', 'E'], ['21', 'Nachzahlungen und Erstattungen aus Nebenkosten', 'E'], ['25', 'Mieten für frühere Jahre, Kaution', 'E'], ['26', 'Garagen und Stellplätze', 'E'],
-    ['33', 'AfA Gebäude', 'W'], ['34', 'Sonderabschreibung § 7b', 'W'], ['42', 'AfA bewegliche Wirtschaftsgüter', 'W'], ['46', 'Schuldzinsen', 'W'], ['49', 'Geldbeschaffungskosten', 'W'], ['55', 'Erhaltungsaufwand, sofort abziehbar', 'W'],
+    ['33', 'AfA Gebäude', 'W'], ['36', 'Sonderabschreibung § 7b', 'W'], ['42', 'AfA bewegliche Wirtschaftsgüter', 'W'], ['46', 'Schuldzinsen', 'W'], ['49', 'Geldbeschaffungskosten', 'W'], ['55', 'Erhaltungsaufwand, sofort abziehbar', 'W'],
     ['58', 'Verteilte Erhaltung des Jahres', 'W'], ['60', 'Verteilte Erhaltung aus Vorjahren, Zeilen 60 bis 72', 'W'], ['73', 'Umgelegte Kosten', 'W'], ['76', 'Nicht umgelegte Kosten', 'W'], ['80', 'Sonstige Kosten', 'W']];
   function datevSchluessel(z) { var n = parseInt(z, 10); return n >= 60 && n <= 72 ? '60' : String(z); }
   function datevFeld(id, label, wert, attr, hinweis) {

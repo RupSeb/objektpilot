@@ -22,7 +22,7 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '0.2.3';
+  var VERSION = '0.2.4';
 
   /* ---------- Hilfen ---------- */
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
@@ -621,13 +621,14 @@
       hinweis('P04', 'rot', 'Anschaffungsdaten fehlen', 'Kaufpreis oder Übergang fehlen. AfA nicht berechnet.', 'Zeile 7');
     }
     var afaGeb = afaZeile ? afaZeile.betrag : 0;
+    zeile('35', 'AfA Gebäude, abzugsfähig', afaGeb, 'S', 'Zeile 33');
     if (sonderVZ > 0) {
-      var z34 = zeile('34', 'Sonderabschreibung nach § 7b EStG', werbung(sonderVZ), 'W',
+      var z36 = zeile('36', 'Sonderabschreibung nach § 7b EStG', werbung(sonderVZ), 'W',
         '5% von ' + eur(sonder7b.bmg) + ' (höchstens ' + eur(sonder7b.fenster.bmgQm) + ' je m²), Jahr ' + (vz - sonder7b.start + 1) + ' von 4, nicht zeitanteilig',
         'Bauantrag, Energieausweis, QNG-Zertifikat', { schluessel: 2 });
-      afaGeb += z34.betrag;
+      zeile('38', 'Sonderabschreibung § 7b, abzugsfähig', z36.betrag, 'S', 'Zeile 36');
+      afaGeb += z36.betrag;
     }
-    zeile('35', 'AfA Gebäude, abzugsfähig', afaGeb, 'S', sonderVZ > 0 ? 'Zeilen 33 und 34' : 'Zeile 33');
 
     /* ---------- AfA bewegliche Wirtschaftsgüter ---------- */
     var wgSumme = 0, wgVJ = 0, gwgSofort = 0, wgText = [];
@@ -689,12 +690,14 @@
       zeile('57a', 'davon im Jahr abzuziehen', werbung(verteiltVZ), 'I', '', '');
     }
     var z58 = zeile('58', 'Zu verteilende Erhaltung des Jahres', werbung(verteiltVZ), 'W', '', '');
+    if (z58.betrag) zeile('60', 'Zu verteilende Erhaltung des Jahres, abzugsfähig', z58.betrag, 'S', 'Zeile 58');
     var vjMap = { 4: '61', 3: '64', 2: '67', 1: '70' }, vjSum = 0;
     (i.erhaltungVorjahre || []).forEach(function (v) {
       var diff = vz - num(v.jahr), z = vjMap[diff];
       if (!z) return;
       var l = zeile(z, 'Anteil verteilter Erhaltung aus ' + v.jahr, werbung(num(v.betragImJahr)), 'W', '', 'Vorjahreserklärung');
       vjSum += l.betrag;
+      if (l.betrag) zeile(String(+z + 2), 'Anteil aus ' + v.jahr + ', abzugsfähig', l.betrag, 'S', 'Zeile ' + z);
     });
     if (summeNetto > 0 && grenze15 > 0) {
       if (anschaffungsnah) hinweis('P12', 'rot', '15-%-Grenze überschritten', 'Instandsetzung netto ' + eur(summeNetto) + ' in drei Jahren nach Anschaffung übersteigt 15% der Gebäude-AK (' + eur(grenze15) + '). Als anschaffungsnahe Herstellungskosten in die AfA umgegliedert. Bescheide früherer Jahre prüfen.', '§ 6 Abs. 1 Nr. 1a EStG');
@@ -728,7 +731,7 @@
     zeile('82', 'Sonstige Kosten, abzugsfähig', z80.betrag, 'S', 'Zeile 80');
 
     var wk = afaGeb + z42.betrag + z46.betrag + z49.betrag + z55.betrag + z58.betrag + vjSum + z73.betrag + z76.betrag + z80.betrag;
-    zeile('83', 'Summe der Werbungskosten', wk, 'S', 'Zeilen 35, 45, 48, 51, 55, 60 bis 72, 75, 78, 82');
+    zeile('83', 'Summe der Werbungskosten', wk, 'S', 'Zeilen 35, 38, 45, 48, 51, 55, 60, 63, 66, 69, 72, 75, 78, 82');
     var ueberschuss = ein - wk;
     zeile('85', 'Überschuss', ueberschuss, 'S', 'Zeile 32 − Zeile 83');
     var anteilA = pers.anteilA != null ? num(pers.anteilA) : 1;
