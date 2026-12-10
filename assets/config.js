@@ -7,7 +7,7 @@ window.OP_CONFIG = {
   ansprechpartner: { name: 'Florian Mack', titel: 'Steuerberater', firma: 'Mack GmbH Steuerberatungsgesellschaft, Fulda', mail: 'fm@mack-steuerberater.de', bild: 'assets/team/florian-mack.jpg' },
   textVersionMandat: 'mandat-anlagev-2026-11',
   // Verträge vor der ersten Nutzung bestätigen (assets/vertraege.js). Einschalten, wenn die Texte geprüft sind.
-  vertraegePflicht: false,
+  vertraegePflicht: true,
   // Google Maps (3D-Luftbild der Wohnung). Leer = Funktion aus. Schlüssel in der Google Cloud auf
   // app.stratvell.net beschränken. Geladen wird erst, wenn der Nutzer das Luftbild einschaltet.
   googleMapsKey: 'AIzaSyDAIeI9e2jB8f2KcHmwcnGrXH0QrVXMYWk'

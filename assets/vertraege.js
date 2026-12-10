@@ -41,7 +41,7 @@
         'Der Anbieter darf weitere Personen heranziehen, nämlich eigene Mitarbeiter und die Unterauftragsverarbeiter aus der Anlage. Er verpflichtet sie vorher in Textform zur Verschwiegenheit, soweit sie Kenntnis von geschützten Daten erhalten können.'
       ]],
       ['5. Sicherheit der Verarbeitung', [
-        'Der Anbieter trifft die Maßnahmen nach Art. 32 DSGVO. Dazu gehören ein Rechenzentrum in Frankfurt am Main, verschlüsselte Verbindungen, verschlüsselte Speicherung, Zugriffsregeln in der Datenbank für jeden einzelnen Datensatz, eine zweite Anmeldestufe für Kanzleien und Vertriebe, tägliche Datensicherungen und eine Protokollierung der Zugriffe.',
+        'Der Anbieter trifft die Maßnahmen nach Art. 32 DSGVO. Dazu gehören ein Rechenzentrum in Frankfurt am Main, verschlüsselte Verbindungen, verschlüsselte Speicherung, Zugriffsregeln in der Datenbank für jeden einzelnen Datensatz, eine zweite Anmeldestufe für Kanzleien und Vertriebe und eine Protokollierung der Zugriffe. Tägliche Datensicherungen richtet der Anbieter vor dem Start des Pilotbetriebs ein.',
         'Der Anbieter darf die Maßnahmen weiterentwickeln, solange das Schutzniveau nicht sinkt. Wesentliche Änderungen teilt er der Kanzlei mit.'
       ]],
       ['6. Unterauftragsverarbeiter', [
