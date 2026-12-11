@@ -128,7 +128,7 @@
       if (p.p_kanzlei && !sf) DB.mandat.push({ id: nid(), akte_id: a.id, vereinbart_am: jetzt(), verguetung_brutto: 349 });
       return a.status;
     },
-    kaeufer_antworten: function (p) { DB.nachricht.push({ id: nid(), akte_id: p.p_akte, von_rolle: 'kaeufer', text: p.p_text, created_at: jetzt() }); akteVon(p.p_akte).status = 'in_pruefung'; },
+    kaeufer_antworten: function (p) { DB.nachricht.push({ id: nid(), akte_id: p.p_akte, von_rolle: 'kaeufer', text: p.p_text, created_at: jetzt() }); var a = akteVon(p.p_akte); if (a.status === 'rueckfrage') a.status = 'in_pruefung'; },
     kaeufer_abschliessen: function (p) { akteVon(p.p_akte).status = 'abgeschlossen'; },
     vertrieb_akten: function () {
       return sichtbar('akte').map(function (a) {

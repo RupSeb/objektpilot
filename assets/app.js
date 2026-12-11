@@ -184,8 +184,8 @@
       { g: 'boden', p: 'eingabe.erwerb.meaZaehler', l: 'Ihr Miteigentumsanteil', t: 'num', suf: '/10.000', h: 'Steht im Kaufvertrag, zum Beispiel 312/10.000. Hier nur die erste Zahl eintragen.' }
     ],
     miete: [
-      { p: 'eingabe.miete.kaltMonat', l: 'Kaltmiete pro Monat', t: 'eur', req: 1, h: 'Laut Mietvertrag, ohne Nebenkosten.' },
-      { p: 'eingabe.miete.umlagenMonat', l: 'Nebenkosten-Vorauszahlung des Mieters pro Monat', t: 'eur', req: 1, h: 'Der Betrag, den der Mieter zusätzlich für Betriebskosten zahlt.' },
+      { p: 'eingabe.miete.kaltMonat', l: 'Kaltmiete pro Monat', t: 'eur', req: 1, h: 'Laut Mietvertrag, ohne Nebenkosten. Zahlt der Mieter eine Inklusivmiete, tragen Sie hier die ganze Miete ein.' },
+      { p: 'eingabe.miete.umlagenMonat', l: 'Nebenkosten-Vorauszahlung des Mieters pro Monat', t: 'eur', h: 'Der Betrag, den der Mieter zusätzlich für Betriebskosten zahlt. Bei einer Inklusivmiete ohne gesonderte Nebenkosten lassen Sie das Feld leer.' },
       { p: 'eingabe.miete.nkAbrechnung', l: 'Nebenkostenabrechnung mit dem Mieter', t: 'eur', h: 'Nur wenn im Steuerjahr eine Abrechnung mit dem Mieter verrechnet wurde. Hat der Mieter nachgezahlt, tragen Sie den Betrag ein. Haben Sie ihm Geld erstattet, tragen Sie den Betrag mit Minus ein, zum Beispiel -120.' },
       { p: 'eingabe.miete.garageJahr', l: 'Miete für Garage oder Stellplatz im Jahr', t: 'eur', h: 'Nur wenn der Mieter für einen Stellplatz extra zahlt. Die Summe für das ganze Steuerjahr.' }
     ],
@@ -205,19 +205,14 @@
     person: [
       { p: 'stammdaten.vorname', l: 'Vorname', t: 'text', req: 1, ac: 'given-name' },
       { p: 'stammdaten.nachname', l: 'Nachname', t: 'text', req: 1, ac: 'family-name' },
-      { p: 'stammdaten.geburtsdatum', l: 'Geburtsdatum', t: 'date', ac: 'bday' },
       { p: 'stammdaten.strasse', l: 'Straße und Hausnummer', t: 'text', req: 1, ac: 'address-line1' },
       { p: 'stammdaten.plz', l: 'Postleitzahl', t: 'plz', req: 1, ac: 'postal-code' },
       { p: 'stammdaten.ort', l: 'Ort', t: 'text', req: 1, ac: 'address-level2' },
-      { p: 'stammdaten.steuerId', l: 'Steuerliche Identifikationsnummer', t: 'steuerid', h: 'Elf Ziffern. Steht auf Ihrer Lohnabrechnung oder dem letzten Steuerbescheid. Für die Anlage V allein ist sie nicht nötig.' },
-      { p: 'stammdaten.finanzamt', l: 'Zuständiges Finanzamt', t: 'text', h: 'Das Finanzamt Ihres Wohnorts. Wenn Sie es nicht wissen, leer lassen.' },
-      { p: 'stammdaten.steuernummer', l: 'Steuernummer', t: 'text', h: 'Nur wenn Sie schon eine haben, zum Beispiel aus einem Steuerbescheid.' }
+      { p: 'stammdaten.finanzamt', l: 'Zuständiges Finanzamt', t: 'text', h: 'Das Finanzamt Ihres Wohnorts. Wenn Sie es nicht wissen, leer lassen.' }
     ],
     partner: [
       { p: 'stammdaten.partner.vorname', l: 'Vorname', t: 'text', req: 1 },
       { p: 'stammdaten.partner.nachname', l: 'Nachname', t: 'text', req: 1 },
-      { p: 'stammdaten.partner.geburtsdatum', l: 'Geburtsdatum', t: 'date' },
-      { p: 'stammdaten.partner.steuerId', l: 'Steuerliche Identifikationsnummer', t: 'steuerid' },
       { p: 'eingabe.personen.anteilA', l: 'Ihr Anteil an der Wohnung', t: 'pct', req: 1, h: 'Steht im Grundbuch oder im Kaufvertrag. Gehört die Wohnung Ihnen beiden je zur Hälfte, tragen Sie 50 ein.' }
     ],
     einkommen: [
@@ -677,6 +672,11 @@
     if (!msgs.length) return '';
     return '<div class="stack-s" role="log" aria-label="Nachrichten">' + msgs.map(function (m) { return '<div class="msg ' + m.von_rolle + '">' + esc(m.text) + '<small>' + (m.von_rolle === ich ? 'Sie' : m.von_rolle === 'kanzlei' ? 'Kanzlei' : 'Käufer') + ', ' + zeit(m.created_at) + '</small></div>'; }).join('') + '</div>';
   }
+  // Der Kunde kann der Kanzlei jederzeit schreiben, Unterlagen nachreichen nur bei Rückfrage oder Sonderfall
+  function antwortForm(id, nachreichen) {
+    var rf = A.akte.status === 'rueckfrage';
+    return '<form class="stack" id="fAntwort"><div class="field"><label for="antwort">' + (rf ? 'Ihre Antwort' : 'Nachricht an die Kanzlei') + '</label><textarea class="ta" id="antwort" rows="3" required></textarea></div><div class="row"><button class="btn" type="submit">' + (rf ? 'Antwort senden' : 'Nachricht senden') + '</button>' + (nachreichen ? '<a class="btn sec" href="#/akte/' + id + '/unterlagen">Unterlage nachreichen</a>' : '') + '</div></form>';
+  }
   function statusInhalt() {
     var a = A.akte, s = a.status, kname = kanzleiName(a.kanzlei_id), korg = S.orgs.filter(function (x) { return x.id === a.kanzlei_id; })[0];
     var schritte = [['Angaben und Unterlagen vollständig', 1], ['Beauftragt bei ' + esc(kname), 1], ['Prüfung durch die Kanzlei', s === 'freigegeben' || s === 'abgeschlossen' ? 1 : 2], ['Anlage V freigegeben', s === 'freigegeben' || s === 'abgeschlossen' ? 1 : 0]];
@@ -685,14 +685,13 @@
     if (s === 'sonderfall') {
       html += '<div class="note warn"><span class="ic" aria-hidden="true">!</span><span><b>Ihr Fall braucht eine individuelle Prüfung</b>' + esc(kname) + ' sieht sich Ihre Angaben an und meldet sich mit einem Angebot. Das kann ein paar Tage dauern.</span></div>';
       html += ansprechKarte(korg, 'Die Kanzlei meldet sich hier im Portal bei Ihnen.');
-      html += nachrichtenHtml(A.msgs, 'kaeufer');
+      html += '<section class="card pad stack" aria-labelledby="nh"><h2 class="h3" id="nh">Nachrichten mit der Kanzlei</h2>' + nachrichtenHtml(A.msgs, 'kaeufer') + antwortForm(a.id, true) + '</section>';
       return html;
     }
     html += '<div class="card pad"><div class="tl">' + schritte.map(function (x) { return '<div class="' + (x[1] === 1 ? 'd' : x[1] === 2 ? 'now' : '') + '"><span><b>' + x[0] + '</b>' + (x[1] === 2 ? '<small>' + (s === 'rueckfrage' ? 'Die Kanzlei hat eine Frage an Sie' : 'Voraussichtlich fertig bis ' + werktagePlus(a.updated_at, 5)) + '</small>' : '') + '</span></div>'; }).join('') + '</div></div>';
     html += ansprechKarte(korg, s === 'freigegeben' || s === 'abgeschlossen' ? 'Ihre Anlage V ist geprüft. Fragen dazu stellen Sie der Kanzlei direkt.' : 'Rückfragen zu Ihrer Anlage V klärt die Kanzlei direkt hier im Portal mit Ihnen.');
-    if (s === 'rueckfrage' || A.msgs.length) {
-      html += '<section class="card pad stack" aria-labelledby="nh"><h2 class="h3" id="nh">Nachrichten mit der Kanzlei</h2>' + nachrichtenHtml(A.msgs, 'kaeufer') +
-        (s === 'rueckfrage' ? '<form class="stack" id="fAntwort"><div class="field"><label for="antwort">Ihre Antwort</label><textarea class="ta" id="antwort" rows="3" required></textarea></div><div class="row"><button class="btn" type="submit">Antwort senden</button><a class="btn sec" href="#/akte/' + a.id + '/unterlagen">Unterlage nachreichen</a></div></form>' : '') + '</section>';
+    if (s === 'rueckfrage' || s === 'in_pruefung' || A.msgs.length) {
+      html += '<section class="card pad stack" aria-labelledby="nh"><h2 class="h3" id="nh">Nachrichten mit der Kanzlei</h2>' + nachrichtenHtml(A.msgs, 'kaeufer') + antwortForm(a.id, s === 'rueckfrage') + '</section>';
     }
     if ((s === 'freigegeben' || s === 'abgeschlossen') && A.pruefung && A.pruefung.ergebnis) html += ergebnisHtml(A.pruefung.ergebnis, true);
     if (s === 'freigegeben' || s === 'abgeschlossen') html += folgejahrHtml();
@@ -711,7 +710,14 @@
     if (!fb || !fb.freibetrag) return '';
     return '<div class="hero"><span class="eyebrow">Ihr Netto-Plus ab ' + fb.jahr + '</span>' +
       (fb.steuerwirkungMonat ? '<div class="big num">+<span data-zahl="' + Math.round(fb.steuerwirkungMonat) + '">' + eur(fb.steuerwirkungMonat) + '</span><small>im Monat</small></div><p>Mit einem Freibetrag von <b style="color:#fff">' + eur(fb.freibetrag) + '</b> zahlen Sie voraussichtlich so viel weniger Lohnsteuer.</p>' : '<div class="big num">' + eur(fb.freibetrag) + '<small>Freibetrag</small></div><p>Tragen Sie Ihren Grenzsteuersatz ein, dann zeigen wir die monatliche Wirkung.</p>') +
-      '<p class="small muted">Den Antrag auf Lohnsteuer-Ermäßigung stellen Sie in Mein ELSTER. Er gilt in der Regel ab dem Jahr nach dem Kauf. Mit Freibetrag ist jedes Jahr eine Steuererklärung Pflicht.</p></div>';
+      '<p class="small muted">Den Antrag auf Lohnsteuer-Ermäßigung stellen Sie in Mein ELSTER. Viele Finanzämter tragen den Freibetrag erst ein, wenn sie Ihre erste Steuererklärung mit der Wohnung bearbeitet haben. Rechnen Sie deshalb mit etwa zwölf Monaten nach dem Kauf. Mit Freibetrag ist jedes Jahr eine Steuererklärung Pflicht.</p>' + freibetragAnfrageHtml() + '</div>';
+  }
+  var FB_ANFRAGE = 'Bitte machen Sie mir ein Angebot für den Antrag auf Lohnsteuer-Ermäßigung (Freibetrag).';
+  function freibetragAnfrageHtml() {
+    var a = A.akte; if (!a || !a.kanzlei_id || (S.profil || {}).rolle !== 'kaeufer' || ['freigegeben', 'abgeschlossen'].indexOf(a.status) < 0) return '';
+    var schon = (A.msgs || []).filter(function (m) { return m.von_rolle === 'kaeufer' && m.text === FB_ANFRAGE; })[0];
+    return schon ? '<p class="small" style="color:#fff">Angebot für den Antrag angefragt am ' + dDE(schon.created_at) + '. Die Kanzlei meldet sich bei Ihnen.</p>' :
+      '<div class="row"><button class="btn sec sm" type="button" data-act="fbAnfrage">Antrag von der Kanzlei stellen lassen</button><span class="small muted">Sie bekommen zuerst ein Angebot.</span></div>';
   }
   function ergebnisHtml(r, freigegeben) {
     var a = A.akte, sd = (A.daten && A.daten.stammdaten) || {};
@@ -721,7 +727,7 @@
       '<div class="stack-s" style="margin-bottom:12px"><b>' + esc([sd.vorname, sd.nachname].filter(Boolean).join(' ')) + '</b><span class="small muted">' + esc(a.objekt_bezeichnung) + (freigegeben && A.pruefung ? ', freigegeben am ' + dDE(A.pruefung.freigabe_am) : '') + '</span></div>' +
       anlageVTabelle(r) + '<p class="tiny" style="margin-top:12px">' + vordruckHinweis(r.vz) + ' Beträge in vollen Euro.</p></div>' +
       freibetragHtml(r.freibetrag) +
-      '<div class="card pad stack noprint"><h3 class="h3">So geht es weiter</h3><ol class="small" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px"><li>Speichern Sie die Anlage V als PDF.</li><li>Tragen Sie die Werte in Mein ELSTER in die Anlage V Ihrer Einkommensteuererklärung ein oder geben Sie das PDF Ihrem Steuerberater.</li><li>Für den Freibetrag stellen Sie in Mein ELSTER einen Antrag auf Lohnsteuer-Ermäßigung.</li></ol>' +
+      '<div class="card pad stack noprint"><h3 class="h3">So geht es weiter</h3><ol class="small" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px"><li>Speichern Sie die Anlage V als PDF.</li><li>Tragen Sie die Werte in Mein ELSTER in die Anlage V Ihrer Einkommensteuererklärung ein oder geben Sie das PDF Ihrem Steuerberater.</li></ol>' +
       '<div class="row"><button class="btn" type="button" data-act="pdf">PDF herunterladen</button><button class="btn ghost" type="button" data-act="drucken">Drucken</button></div></div></section>';
   }
   var PDF_STAND = null;
@@ -729,7 +735,8 @@
   function allgemeineAngaben(D, akte, r) {
     var sd = D.stammdaten || {}, e = D.eingabe || {}, o = e.objekt || {}, er = e.erwerb || {}, c = D.fallcheck || {};
     var lage = adresseTeile(o.adresse || akte.objekt_bezeichnung), plzOrt = [o.plz, o.ort].filter(Boolean).join(' ');
-    var z33 = r && (r.zeilen || []).filter(function (l) { return l.zeile === '33'; })[0], afa = '';
+    var zl = function (n) { return r && (r.zeilen || []).filter(function (l) { return l.zeile === n; })[0]; };
+    var z33 = zl('33'), z13 = zl('13'), z20 = zl('20'), afa = '';
     if (z33 && z33.satz) afa = (z33.methode === 'degressiv' ? 'Degressiv' : 'Linear') + ', ' + nf2.format(Math.round(z33.satz * 10000) / 100).replace(/,00$/, '') + '%';
     else if (er.afaMethode) afa = er.afaMethode === 'degressiv' ? 'Degressiv, 5%' : 'Linear';
     var qm = function (v) { return v == null || v === '' ? '' : nf2.format(v).replace(/,00$/, '') + ' m²'; };
@@ -753,6 +760,7 @@
       ['12', 'Davon selbst genutzt oder unentgeltlich überlassen', qm(o.eigengenutztQm || 0)],
       ['12', 'Davon als Ferienwohnung genutzt', fewo ? qm(o.wohnflaeche) : '0 m²'],
       ['13', 'Anzahl der Wohnungen und Fläche', o.wohnflaeche ? '1, ' + qm(o.wohnflaeche) : ''],
+      z13 && z13.betrag ? ['24', 'Nebenkosten gesondert vereinbart', z20 && z20.betrag ? 'Ja' : 'Nein, Inklusivmiete'] : null,
       ['33', 'Art und Satz der AfA', afa]
     ].filter(Boolean);
   }
@@ -853,7 +861,7 @@
       if (!A.akte || A.akte.id !== id) await akteLaden(id);
       else { var d = await sb.from('dokument').select('*').eq('akte_id', id).order('created_at'); A.docs = d.data || []; }
       var a = A.akte;
-      if (['in_erfassung', 'eingeladen', 'rueckfrage'].indexOf(a.status) < 0) { location.replace('#/akte/' + id); return; }
+      if (['in_erfassung', 'eingeladen', 'rueckfrage'].indexOf(a.status) < 0 && !(a.status === 'sonderfall' && k === 'unterlagen')) { location.replace('#/akte/' + id); return; }
       var i = ABS.findIndex(function (x) { return x.k === k; }); if (i < 0) { location.replace('#/akte/' + id); return; }
       aktAbs = k;
       var abs = ABS[i], body = '';
@@ -863,16 +871,16 @@
       else if (k === 'miete') body = mieteHtml();
       else if (k === 'hausgeld') body = kostenHtml();
       else body = '<div class="stack">' + (k === 'wohnung' ? wohnungVorbelegen() + '<div class="grid2">' + F.wohnung.slice(0, 4).map(function (f) { return feldHtml(f, A.daten, A.daten.vom_vertrieb); }).join('') + '</div>' + gruppiert(F.wohnung.slice(4).filter(function (f) { var art = (A.daten.fallcheck || {}).art; return (!f.neubau || art === 'neubau' || get(A.daten, 'eingabe.erwerb.sonderAfA7b') === 'ja'); })) :
-        k === 'person' ? '<div class="grid2">' + F.person.slice(0, 2).map(function (f) { return feldHtml(f, A.daten); }).join('') + '</div>' + feldHtml(F.person[2], A.daten) + feldHtml(F.person[3], A.daten) + '<div class="grid2">' + F.person.slice(4, 6).map(function (f) { return feldHtml(f, A.daten); }).join('') + '</div>' + F.person.slice(6).map(function (f) { return feldHtml(f, A.daten); }).join('') + partnerHtml() + ((A.daten.fallcheck || {}).angestellt === 'nein' ? feldHtml(Object.assign({}, F.einkommen[9], { l: 'Ihr Grenzsteuersatz' }), A.daten) : einkommenHtml(A.daten)) :
+        k === 'person' ? '<div class="grid2">' + F.person.slice(0, 2).map(function (f) { return feldHtml(f, A.daten); }).join('') + '</div>' + feldHtml(F.person[2], A.daten) + '<div class="grid2">' + F.person.slice(3, 5).map(function (f) { return feldHtml(f, A.daten); }).join('') + '</div>' + F.person.slice(5).map(function (f) { return feldHtml(f, A.daten); }).join('') + partnerHtml() + ((A.daten.fallcheck || {}).angestellt === 'nein' ? feldHtml(Object.assign({}, F.einkommen[9], { l: 'Ihr Grenzsteuersatz' }), A.daten) : einkommenHtml(A.daten)) :
           F[k].map(function (f) { return feldHtml(f, A.daten, A.daten.vom_vertrieb); }).join('')) + '</div>';
       var intro = {
         wohnung: 'Die meisten Angaben stehen im Kaufvertrag.' + (a.vertrieb_id ? ' Was Ihr Vertrieb schon eingetragen hat, ist markiert. Bitte prüfen Sie es kurz.' : ' Unter jedem Feld steht, wo Sie die Zahl finden.'),
         miete: 'Laut Mietvertrag. Gerechnet wird ab dem Übergang der Wohnung.',
         finanzierung: 'Laut Darlehensvertrag. Tilgung spielt für die Steuer keine Rolle, nur die Zinsen.',
         hausgeld: 'Das Hausgeld steht im Wirtschaftsplan Ihrer Hausverwaltung. Danach fragen wir nach Kosten, die Sie selbst bezahlt haben.',
-        person: 'Name und Anschrift braucht die Kanzlei für die Vergütungsvereinbarung und die Rechnung. Gehört die Wohnung Ihnen beiden, fragen wir auch nach Ihrem Ehepartner und den Anteilen. Alles andere ist freiwillig.'
+        person: 'Name und Anschrift braucht die Kanzlei für die Vergütungsvereinbarung und die Rechnung. Gehört die Wohnung Ihnen beiden, fragen wir auch nach Ihrem Ehepartner und den Anteilen. Steuer-ID und Steuernummer brauchen wir nicht, alles andere ist freiwillig.'
       }[k];
-      var weiter = k === 'auftrag' ? '' : '<div class="savebar noprint"><div class="inner"><button class="btn" type="button" data-act="absWeiter" data-k="' + k + '">Speichern und weiter</button><span class="spacer"></span><span class="saved" id="saved" aria-live="polite"></span><a class="btn sec zur-uebersicht" href="#/akte/' + id + '">' + ico('stapel') + 'Zur Übersicht</a></div></div>';
+      var weiter = k === 'auftrag' ? '' : a.status === 'sonderfall' ? '<div class="savebar noprint"><div class="inner"><span class="small muted">Die Kanzlei sieht neue Unterlagen sofort.</span><span class="spacer"></span><a class="btn" href="#/akte/' + id + '">Zurück zur Übersicht</a></div></div>' : '<div class="savebar noprint"><div class="inner"><button class="btn" type="button" data-act="absWeiter" data-k="' + k + '">Speichern und weiter</button><span class="spacer"></span><span class="saved" id="saved" aria-live="polite"></span><a class="btn sec zur-uebersicht" href="#/akte/' + id + '">' + ico('stapel') + 'Zur Übersicht</a></div></div>';
       mount('<div class="wrap narrow stack">' +
         '<header class="objektkopf schritt"><div class="ok-bild" aria-hidden="true" style="background-image:linear-gradient(180deg,rgba(17,17,17,.12) 0%,rgba(17,17,17,.45) 50%,rgba(17,17,17,.93) 100%),url(\'' + bildVon(k) + '\')"></div><div class="ok-text stack-s"><span class="eyebrow abs-kopf">' + ico(k) + 'Schritt ' + (i + 1) + ' von 8</span><h1 class="title">' + abs.t + '</h1></div></header>' + (intro ? '<p class="lead">' + intro + '</p>' : '') +
         '<div id="errsum"></div><form class="stack" id="fAbs" novalidate onsubmit="return false">' + body + '</form>' + weiter + '</div>', abs.t);
@@ -1099,7 +1107,7 @@
   function partnerHtml() {
     if ((A.daten.fallcheck || {}).eigentum !== 'ehe') return '';
     var f = function (x) { return feldHtml(x, A.daten); };
-    return '<div class="grid2 gruppe"><p class="legend" style="grid-column:1/-1;margin:0">Ihr Ehepartner als Miteigentümer</p>' + F.partner.slice(0, 4).map(f).join('') + '</div>' + f(F.partner[4]);
+    return '<div class="grid2 gruppe"><p class="legend" style="grid-column:1/-1;margin:0">Ihr Ehepartner als Miteigentümer</p>' + F.partner.slice(0, 2).map(f).join('') + '</div>' + f(F.partner[2]);
   }
   function einkommenHtml(D) {
     var E = F.einkommen, f = function (x) { return feldHtml(x, D); };
@@ -1417,7 +1425,7 @@
       var da = A.docs.filter(function (d) { return d.typ === t.k; });
       return '<li><div class="dis" style="opacity:1"><span class="n" aria-hidden="true" style="' + (da.length ? 'background:var(--ok);border-color:var(--ok);color:#fff' : '') + '">' + (da.length ? '✓' : '') + '</span><span class="t"><b>' + t.t + (t.req ? '' : ' <span class="muted" style="font-weight:400">(falls vorhanden)</span>') + '</b><span>' + (da.length ? da.map(function (d) { return esc(d.dateiname) + (d.quelle === 'vertrieb' ? ', vom Vertrieb' : ''); }).join(', ') : 'Noch nicht vorhanden') +
         (t.k === 'kontoauszug' ? '<br><a class="link" href="#/akte/' + A.akte.id + '/konto">Buchungen als CSV oder CAMT automatisch zuordnen</a>' : '') +
-        (S.ocr && LESBAR[t.k] && da.length ? '<br>' + da.map(function (d) { return '<button class="link" type="button" data-act="auslesen" data-id="' + d.id + '">Werte aus ' + esc(kurzName(d.dateiname)) + ' auslesen</button>'; }).join(' ') : '') + '</span></span>' +
+        (S.ocr && LESBAR[t.k] && da.length && A.akte.status !== 'sonderfall' ? '<br>' + da.map(function (d) { return '<button class="link" type="button" data-act="auslesen" data-id="' + d.id + '">Werte aus ' + esc(kurzName(d.dateiname)) + ' auslesen</button>'; }).join(' ') : '') + '</span></span>' +
         '<label class="btn sec sm">' + (da.length ? 'Weitere' : 'Hochladen') + '<input type="file" class="sr" data-act="upload" data-typ="' + t.k + '" accept="application/pdf,image/*' + (t.k === 'kontoauszug' ? ',.csv,.xml,text/csv' : '') + '" multiple></label></div></li>';
     }).join('') + '</ul>' +
       '<div class="drop" id="drop"><p class="small"><b>Weitere Unterlagen</b> hierher ziehen oder <label class="link" style="cursor:pointer">auswählen<input type="file" class="sr" data-act="upload" data-typ="sonstiges" accept="application/pdf,image/*" multiple></label></p></div>' +
@@ -1436,7 +1444,7 @@
       ['finanzierung', 'Finanzierung', [['Darlehen', e2(g('eingabe.finanzierung.darlehen.0.betrag'))], ['Sollzins', g('eingabe.finanzierung.darlehen.0.zins') != null ? nf2.format(Math.round(g('eingabe.finanzierung.darlehen.0.zins') * 10000) / 100) + '%' : ''], ['Zinsen laut Bescheinigung', e2(g('eingabe.finanzierung.darlehen.0.zinsenLautBescheinigung'))]]],
       ['hausgeld', 'Hausgeld und Kosten', [['Hausgeld im Monat', e2(g('eingabe.hausgeld.monat'))], ['Reparaturen', erh.length ? erh.length + (erh.length === 1 ? ' Rechnung, ' : ' Rechnungen, ') + eur2(erh.reduce(function (s, x) { return s + x.brutto; }, 0)) : ''], ['Möbel und Geräte', wg.length ? eur2(wg.reduce(function (s, x) { return s + x.brutto; }, 0)) : ''], ['Weitere Werbungskosten', soS ? eur2(soS) : '']]],
       ['unterlagen', 'Unterlagen', [['Hochgeladen', A.docs.length ? A.docs.length + (A.docs.length === 1 ? ' Datei' : ' Dateien') : 'keine']]],
-      ['person', 'Ihre Angaben', [['Name', [sd.vorname, sd.nachname].filter(Boolean).join(' ')], ['Anschrift', [sd.strasse, [sd.plz, sd.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')], ['Steuer-ID', sd.steuerId], ['Ehepartner', (D.fallcheck || {}).eigentum === 'ehe' ? [(sd.partner || {}).vorname, (sd.partner || {}).nachname].filter(Boolean).join(' ') : ''], ['Ihr Anteil', (D.fallcheck || {}).eigentum === 'ehe' && g('eingabe.personen.anteilA') != null ? nf2.format(Math.round(g('eingabe.personen.anteilA') * 10000) / 100).replace(/,00$/, '') + '%' : '']]]
+      ['person', 'Ihre Angaben', [['Name', [sd.vorname, sd.nachname].filter(Boolean).join(' ')], ['Anschrift', [sd.strasse, [sd.plz, sd.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')], ['Ehepartner', (D.fallcheck || {}).eigentum === 'ehe' ? [(sd.partner || {}).vorname, (sd.partner || {}).nachname].filter(Boolean).join(' ') : ''], ['Ihr Anteil', (D.fallcheck || {}).eigentum === 'ehe' && g('eingabe.personen.anteilA') != null ? nf2.format(Math.round(g('eingabe.personen.anteilA') * 10000) / 100).replace(/,00$/, '') + '%' : '']]]
     ];
     return '<section class="card pad stack" aria-labelledby="zf"><h2 class="h3" id="zf">Ihre Angaben im Überblick</h2><p class="small muted">Bitte prüfen Sie alles noch einmal. Nach dem Absenden können Sie nur noch etwas ändern, wenn die Kanzlei Ihnen eine Rückfrage stellt.</p>' +
       bl.map(function (b) {
@@ -1463,13 +1471,13 @@
       (eigeneK ? '' : '<button type="button" class="opt" data-act="wahl" data-v="eigen" aria-pressed="' + (w === 'eigen') + '"><i class="dot" aria-hidden="true"></i><span><b>Mein eigener Steuerberater</b><span>Sie bekommen die vorbereitete Anlage V und alle Unterlagen als Datenpaket</span></span></button>');
     var gew = kanzleien.filter(function (o) { return o.id === w; })[0];
     var mandatText = gew ? 'Ich beauftrage ' + gew.name + ' mit der Prüfung und Erstellung der Anlage V für die Wohnung ' + A.akte.objekt_bezeichnung + ' für das Steuerjahr ' + A.akte.vz + ' auf Grundlage meiner Angaben und Unterlagen. ' +
-      (sf ? 'Die Kanzlei macht mir zuerst ein Angebot. Ein Auftrag kommt erst zustande, wenn ich das Angebot annehme.' : 'Vergütung: Festpreis ' + eur2(preis(gew)) + ' einschließlich 19% Umsatzsteuer, abweichend von der gesetzlichen Vergütung nach der Steuerberatervergütungsverordnung (Vergütungsvereinbarung in Textform nach § 4 StBVV). Rückfragen der Kanzlei zur Anlage V sind enthalten. Nicht enthalten sind die Einkommensteuererklärung und die Übermittlung an das Finanzamt. Die Rechnung stellt die Kanzlei direkt an mich.') : '';
+      (sf ? 'Die Kanzlei macht mir zuerst ein Angebot. Ein Auftrag kommt erst zustande, wenn ich das Angebot annehme.' : 'Vergütung: Festpreis ' + eur2(preis(gew)) + ' einschließlich 19% Umsatzsteuer, abweichend von der gesetzlichen Vergütung nach der Steuerberatervergütungsverordnung (Vergütungsvereinbarung in Textform nach § 4 StBVV). Rückfragen der Kanzlei zur Anlage V sind enthalten. Stellt sich nach der Freigabe der Anlage V heraus, dass meine Angaben falsch oder unvollständig waren, berechnet die Kanzlei für jede Korrektur ' + eur2(C.korrekturPauschale || 49) + ' einschließlich Umsatzsteuer. Fehler des Portals korrigiert sie ohne Aufpreis. Nicht enthalten sind die Einkommensteuererklärung und die Übermittlung an das Finanzamt. Die Rechnung stellt die Kanzlei direkt an mich.') : '';
     return '<div class="stack">' + vorschau + zusammenfassungHtml() +
       '<fieldset class="stack-s" style="border:0;padding:0;margin:0"><legend class="h3" style="margin-bottom:8px">Wer soll Ihre Anlage V prüfen?</legend><p class="small muted" style="margin-bottom:8px">' + (eigeneK ? 'Ihre Kanzlei hat Sie zu Wohnnetto eingeladen und prüft Ihre Anlage V.' : A.vorschlag ? 'Wir haben Ihnen eine Kanzlei vorgeschlagen. Sie können frei wechseln' + (A.akte.vertrieb_id ? ', und Ihr Vertrieb erfährt nicht, wen Sie wählen.' : '.') : 'Sie wählen frei.' + (A.akte.vertrieb_id ? ' Ihr Vertrieb erfährt nicht, wen Sie wählen.' : '')) + '</p>' + opts + '</fieldset>' +
       (w ? '<div class="card pad stack">' +
         (w === 'eigen' ? '<label class="check"><input type="checkbox" id="c1"> <span>Ich möchte die vorbereitete Anlage V und meine Unterlagen als Datenpaket für meinen Steuerberater.</span></label>' :
           '<details class="help" open><summary>Auftrag und Vergütung</summary><p>' + esc(mandatText) + '</p></details><label class="check"><input type="checkbox" id="c1"> <span>' + (sf ? 'Ich bitte um ein Angebot zu den genannten Bedingungen.' : 'Ich erteile den Auftrag zu diesen Bedingungen.') + '</span></label>') +
-        '<label class="check"><input type="checkbox" id="c0"> <span>Ich habe meine Angaben geprüft. Sie sind vollständig und richtig.</span></label>' +
+        '<label class="check"><input type="checkbox" id="c0"> <span>Ich habe meine Angaben geprüft. Sie sind vollständig und richtig.' + (w !== 'eigen' && !sf ? ' <span class="muted">Korrekturen nach der Freigabe wegen falscher oder fehlender Angaben kosten ' + eur2(C.korrekturPauschale || 49) + ' je Korrektur.</span>' : '') + '</span></label>' +
         '<label class="check"><input type="checkbox" id="c2"> <span>Ich habe die <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutzhinweise</a> gelesen.</span></label>' +
         (A.akte.vertrieb_id ? '<label class="check"><input type="checkbox" id="c3"> <span>Mein Vertrieb darf sehen, dass der Steuerservice läuft. <span class="muted">Freiwillig, ohne Zahlen und ohne Kanzleiname.</span></span></label>' : '') +
         '<button class="btn gold block" type="button" data-act="beauftragen">' + (w === 'eigen' ? 'Datenpaket erstellen' : sf ? 'Angebot anfordern' : 'Verbindlich beauftragen') + '</button></div>' : '') + '</div>';
@@ -1484,7 +1492,7 @@
       if (el) { el.className = 'saved ok'; el.textContent = 'Gespeichert'; }
     } catch (e) { if (el) { el.className = 'saved'; el.textContent = 'Nicht gespeichert'; } fehler(e); }
   }, 600);
-  var KZF = [{ p: 'eingabe.objekt.lfdNr', l: 'Laufende Nummer der Anlage V', t: 'num' }];
+  var KZF = [{ p: 'eingabe.objekt.lfdNr', l: 'Laufende Nummer der Anlage V', t: 'num' }, { p: 'stammdaten.steuernummer', l: 'Steuernummer', t: 'text' }];
   function feldDef(p) { var all = [].concat(F.wohnung, F.miete, F.finanzierung, F.hausgeld, F.person, F.partner, F.einkommen, VRF, KZF); return all.filter(function (f) { return f.p === p; })[0]; }
   function pruefeFeld(input, final) {
     var f = feldDef(input.dataset.p) || { t: input.dataset.t, p: input.dataset.p };
@@ -1564,6 +1572,10 @@
       var akten = q(await sb.from('akte').select('id,nummer,kaeufer_name,objekt_bezeichnung,vz,status,updated_at,kanzlei_id,akte_pruefung(pruefzeit_sek,freigabe_am)').order('updated_at', { ascending: true }));
       var kOrg = meineOrg('kanzlei'), kTest = S.verwaltung ? (S.orgs.filter(function (o) { return o.intern && o.typ === 'kanzlei'; })[0] || {}).id : null;
       akten = akten.filter(function (a) { return a.kanzlei_id && ((kOrg && a.kanzlei_id === kOrg.id) || a.kanzlei_id === kTest); });
+      // Fälle, in denen die letzte Nachricht vom Käufer kommt
+      var neuMsg = {};
+      if (akten.length) { try { var nm = await sb.from('nachricht').select('akte_id,von_rolle,created_at').in('akte_id', akten.map(function (a) { return a.id; })).order('created_at'); (nm.data || []).forEach(function (m) { neuMsg[m.akte_id] = m.von_rolle === 'kaeufer'; }); } catch (x) { } }
+      var mitNeu = akten.filter(function (a) { return neuMsg[a.id]; });
       var gruppen = { pruefen: ['in_pruefung'], rueckfrage: ['rueckfrage'], sonderfall: ['sonderfall'], fertig: ['freigegeben', 'abgeschlossen'] };
       var zahl = function (g) { return akten.filter(function (a) { return gruppen[g].indexOf(a.status) >= 0; }).length; };
       var fertig = akten.filter(function (a) { return gruppen.fertig.indexOf(a.status) >= 0 && a.akte_pruefung && a.akte_pruefung.pruefzeit_sek; });
@@ -1578,10 +1590,11 @@
         einl.map(function (a) { var st = EST[a.status] || [a.status, 'c-grey']; return '<tr><td class="mono small">' + esc(a.nummer) + '</td><td><b>' + esc(a.kaeufer_name) + '</b><br><span class="tiny">' + esc(a.kaeufer_email) + '</span></td><td>' + esc(a.objekt_bezeichnung) + '</td><td class="num">' + a.vz + '</td><td class="small">' + dDE(a.created_at) + '</td><td><span class="chip ' + st[1] + '">' + st[0] + '</span></td></tr>'; }).join('') +
         '</tbody></table></div><p class="tiny">Sobald Ihr Mandant beauftragt, steht der Fall oben unter „Zu prüfen“.</p></section>' : '';
       mount('<div class="wrap stack"><div class="row" style="align-items:flex-end"><div class="stack-s"><span class="eyebrow">' + esc(org ? org.name : 'Kanzlei') + '</span><h1 class="title">Fälle</h1></div><span class="spacer"></span><a class="btn gold sm" href="#/kanzlei/neu">+ Mandant einladen</a><a class="btn ghost sm" href="#/kanzlei/datev">DATEV-Einstellungen</a></div>' + jahrHinweis +
+        (mitNeu.length ? '<div class="hint gelb"><b>' + (mitNeu.length === 1 ? 'Neue Nachricht von einem Käufer' : mitNeu.length + ' neue Nachrichten von Käufern') + '</b><span>' + mitNeu.map(function (a) { return '<a class="link" href="#/kanzlei/' + a.id + '">' + esc(a.kaeufer_name || a.nummer) + ', ' + esc(a.objekt_bezeichnung) + '</a>'; }).join('<br>') + '</span></div>' : '') +
         '<div class="kpis"><div class="card kpi dark"><strong>' + zahl('pruefen') + '</strong><span>warten auf Prüfung</span></div><div class="card kpi"><strong>' + zahl('rueckfrage') + '</strong><span>Rückfrage beim Käufer</span></div><div class="card kpi"><strong>' + zahl('fertig') + '</strong><span>freigegeben</span></div><div class="card kpi"><strong>' + (schnitt ? mmss(schnitt) : '0:00') + '</strong><span>Prüfzeit im Schnitt, Minuten</span></div></div>' +
         '<div class="card pad"><div class="tabs" role="tablist">' + [['pruefen', 'Zu prüfen'], ['rueckfrage', 'Rückfrage'], ['sonderfall', 'Sonderfälle'], ['fertig', 'Freigegeben']].map(function (t) { return '<button role="tab" type="button" data-act="ktab" data-v="' + t[0] + '" aria-selected="' + (KTAB === t[0]) + '">' + t[1] + ' <span class="muted">' + zahl(t[0]) + '</span></button>'; }).join('') + '</div>' +
         (liste.length ? '<div class="tw"><table><thead><tr><th>Akte</th><th>Käufer</th><th>Wohnung</th><th>Jahr</th><th>Seit</th><th class="r">Prüfzeit</th></tr></thead><tbody>' +
-          liste.map(function (a) { return '<tr class="click" data-act="fallOeffnen" data-id="' + a.id + '" tabindex="0"><td class="mono small">' + esc(a.nummer) + '</td><td><b>' + esc(a.kaeufer_name) + '</b></td><td>' + esc(a.objekt_bezeichnung) + '</td><td class="num">' + a.vz + '</td><td class="small">' + dDE(a.updated_at) + '</td><td class="r mono small">' + (a.akte_pruefung && a.akte_pruefung.pruefzeit_sek ? mmss(a.akte_pruefung.pruefzeit_sek) : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' :
+          liste.map(function (a) { return '<tr class="click" data-act="fallOeffnen" data-id="' + a.id + '" tabindex="0"><td class="mono small">' + esc(a.nummer) + '</td><td><b>' + esc(a.kaeufer_name) + '</b>' + (neuMsg[a.id] ? ' <span class="chip c-warn">Neue Nachricht</span>' : '') + '</td><td>' + esc(a.objekt_bezeichnung) + '</td><td class="num">' + a.vz + '</td><td class="small">' + dDE(a.updated_at) + '</td><td class="r mono small">' + (a.akte_pruefung && a.akte_pruefung.pruefzeit_sek ? mmss(a.akte_pruefung.pruefzeit_sek) : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' :
           '<div class="empty"><div class="ill" aria-hidden="true"></div><p class="muted">Hier ist gerade nichts.</p></div>') + (liste.length ? '<p class="tiny" style="margin-top:12px">Tastatur: <b class="mono">J</b> und <b class="mono">K</b> blättern, <b class="mono">Enter</b> öffnet den Fall.</p>' : '') + '</div>' + einlHtml + '</div>', 'Fälle');
     } catch (e) { fehler(e); }
   }
@@ -1698,18 +1711,18 @@
       '<div class="split"><div class="stack">' +
       '<section class="card pad stack"><h2 class="h3">Anlage V ' + a.vz + (frei ? ', freigegeben' : ', Entwurf') + '</h2><div class="tw"><table><thead><tr><th>Zeile</th><th>Position und Rechenweg</th><th>Quelle</th><th class="r">Betrag</th><th class="kp"><span class="sr">Kopieren</span></th></tr></thead><tbody>' + zeilen + '</tbody></table></div><p class="tiny">Mit dem Kopierknopf landet der Betrag in vollen Euro in der Zwischenablage. Einnahmen und Werbungskosten kommen ohne Vorzeichen, ein Verlust in Zeile 85 mit Minus.</p>' +
       (res && res.freibetrag && res.freibetrag.freibetrag ? '<p class="small">Freibetrag ' + res.freibetrag.jahr + ': <b>' + eur(res.freibetrag.freibetrag) + '</b>' + (res.freibetrag.steuerwirkungMonat ? ', Wirkung rund ' + eur(res.freibetrag.steuerwirkungMonat) + ' im Monat' : '') + '</p>' : '') + '</section>' +
-      '<section class="card pad stack"><h2 class="h3">Allgemeine Angaben</h2>' + (sd.steuernummer ? '' : '<div class="hint gelb"><b>Steuernummer fehlt</b><span>Ohne Steuernummer nimmt ELSTER die Anlage V nicht an. Tragen Sie sie unter „Werte korrigieren“ ein.</span></div>') + '<div class="tw"><table><thead><tr><th>Zeile</th><th>Angabe</th><th>Wert</th></tr></thead><tbody>' +
+      '<section class="card pad stack"><h2 class="h3">Allgemeine Angaben</h2>' + '<div class="tw"><table><thead><tr><th>Zeile</th><th>Angabe</th><th>Wert</th></tr></thead><tbody>' +
       allgemeineAngaben(A.daten, a, res).map(function (z) { return '<tr><td class="zl">' + z[0] + '</td><td>' + esc(z[1]) + '</td><td>' + (z[2] ? esc(z[2]) : '<span class="muted">nicht erfasst</span>') + '</td></tr>'; }).join('') + '</tbody></table></div></section>' +
       korr + rndPruefHtml(res, editierbar) +
       (get(A.daten, 'eingabe.konto.bewegungen') ? '<section class="card pad stack"><h2 class="h3">Kontoauszug</h2><div id="kontoBox">' + kontoHtml(editierbar, false) + '</div></section>' : '') +
       '<section class="card pad stack"><h2 class="h3">Steuerpflichtige Person</h2><dl class="grid2 small" style="margin:0">' +
-      [['Name', [sd.vorname, sd.nachname].filter(Boolean).join(' ')], ['Geburtsdatum', dDE(sd.geburtsdatum)], ['Anschrift', [sd.strasse, [sd.plz, sd.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')], ['Steuer-ID', sd.steuerId], ['Finanzamt', sd.finanzamt], ['Steuernummer', sd.steuernummer]].concat((A.daten.fallcheck || {}).eigentum === 'ehe' && sd.partner ? [['Ehepartner', [sd.partner.vorname, sd.partner.nachname].filter(Boolean).join(' ')], ['Steuer-ID Ehepartner', sd.partner.steuerId]] : []).map(function (x) { return '<div><dt class="muted">' + x[0] + '</dt><dd style="margin:0"' + (x[0] === 'Steuer-ID' ? ' class="mono"' : '') + '>' + esc(x[1] || 'nicht angegeben') + '</dd></div>'; }).join('') + '</dl>' +
+      [['Name', [sd.vorname, sd.nachname].filter(Boolean).join(' ')], ['Geburtsdatum', dDE(sd.geburtsdatum)], ['Anschrift', [sd.strasse, [sd.plz, sd.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')], ['Steuer-ID', sd.steuerId], ['Finanzamt', sd.finanzamt], ['Steuernummer', sd.steuernummer]].concat((A.daten.fallcheck || {}).eigentum === 'ehe' && sd.partner ? [['Ehepartner', [sd.partner.vorname, sd.partner.nachname].filter(Boolean).join(' ')], ['Steuer-ID Ehepartner', sd.partner.steuerId]] : []).filter(function (x) { return x[1] || ['Geburtsdatum', 'Steuer-ID', 'Steuer-ID Ehepartner', 'Steuernummer'].indexOf(x[0]) < 0; }).map(function (x) { return '<div><dt class="muted">' + x[0] + '</dt><dd style="margin:0"' + (x[0] === 'Steuer-ID' ? ' class="mono"' : '') + '>' + esc(x[1] || 'nicht angegeben') + '</dd></div>'; }).join('') + '</dl>' +
       (A.mandat ? '<p class="tiny">Mandat vom ' + dDE(A.mandat.vereinbart_am) + ', Festpreis ' + eur2(A.mandat.verguetung_brutto) + ' brutto</p>' : '') + '</section>' +
       '</div><div class="stack">' +
       '<section class="card pad stack" aria-labelledby="hw"><h2 class="h3" id="hw">Hinweise der Prüfung</h2>' + hinweise + '</section>' +
       '<section class="card pad stack"><h2 class="h3">Unterlagen</h2>' + dokListe(A.docs, false) + '</section>' +
       '<section class="card pad stack"><h2 class="h3">Nachrichten</h2>' + (nachrichtenHtml(A.msgs, 'kanzlei') || '<p class="small muted">Noch keine Nachrichten.</p>') +
-      (editierbar || a.status === 'sonderfall' ? '<form class="stack" id="fFrage"><div class="field"><label for="frage">' + (a.status === 'sonderfall' ? 'Nachricht oder Angebot an den Käufer' : 'Rückfrage an den Käufer') + '</label><textarea class="ta" id="frage" rows="3" required></textarea></div><button class="btn sec" type="submit"' + (a.status === 'rueckfrage' ? ' disabled' : '') + '>Senden</button></form>' : '') + '</section>' +
+      (['in_pruefung', 'rueckfrage', 'sonderfall', 'freigegeben', 'abgeschlossen'].indexOf(a.status) >= 0 ? '<form class="stack" id="fFrage"><div class="field"><label for="frage">' + (a.status === 'sonderfall' ? 'Nachricht oder Angebot an den Käufer' : a.status === 'in_pruefung' || a.status === 'rueckfrage' ? 'Rückfrage an den Käufer' : 'Nachricht an den Käufer') + '</label><textarea class="ta" id="frage" rows="3" required></textarea></div><button class="btn sec" type="submit"' + (a.status === 'rueckfrage' ? ' disabled' : '') + '>Senden</button></form>' : '') + '</section>' +
       (a.status === 'in_pruefung' ? '<div class="card pad stack"><button class="btn gold block" type="button" data-act="freigeben"' + (blockiert || jahrZu ? ' disabled' : '') + '>Anlage V freigeben</button>' + (jahrZu ? '<p class="tiny">' + jahrGesperrtText(a.vz) + '</p>' : blockiert ? '<p class="tiny">Erst alle roten Hinweise prüfen und abhaken.</p>' : '<p class="tiny">Der Käufer bekommt die Anlage V und die Zahlen für den Freibetrag. Ihre Freigabe wird mit Datum und Rechenstand gespeichert.</p>') + '</div>' : '') +
       (frei && res ? datevKarte() : '') +
       (frei && A.pruefung ? '<div class="row"><button class="btn sec" type="button" data-act="pdf">PDF der Anlage V</button></div><div class="note ok"><span class="ic" aria-hidden="true">✓</span><span><b>Freigegeben am ' + dDE(A.pruefung.freigabe_am) + '</b>Prüfzeit ' + mmss(A.pruefung.pruefzeit_sek) + ' Minuten. Rechenkern ' + esc(A.pruefung.kern_version || '') + '.</span></div>' : '') +
@@ -1838,6 +1851,7 @@
     var act = b.dataset.act;
     try {
       if (act === 'fWeiter') { fokusWeiter(); return; }
+      if (act === 'fbAnfrage') { b.disabled = true; q(await sb.rpc('kaeufer_antworten', { p_akte: A.akte.id, p_text: FB_ANFRAGE })); toast('Anfrage an die Kanzlei gesendet'); viewAkte(A.akte.id); return; }
       if (act === 'fSprung') { if (FK) { FK.i = Math.max(0, Math.min(FK.steps.length - 1, +b.dataset.i)); fokusZeigen(true); } return; }
       if (act === 'fZurueck') {
         if (FK && FK.i > 0) { FK.i--; fokusZeigen(true); return; }
@@ -2125,7 +2139,7 @@
         var uebern = await angabenUebernehmen(nid, nvzA);
         toast(uebern ? 'Wohnung angelegt. Ihre persönlichen Angaben sind übernommen.' : 'Wohnung angelegt'); location.hash = '#/akte/' + nid; return;
       }
-      if (f.id === 'fAntwort') { var t = $('#antwort').value.trim(); if (!t) return; q(await sb.rpc('kaeufer_antworten', { p_akte: A.akte.id, p_text: t })); toast('Antwort gesendet'); viewAkte(A.akte.id); return; }
+      if (f.id === 'fAntwort') { var t = $('#antwort').value.trim(); if (!t) return; q(await sb.rpc('kaeufer_antworten', { p_akte: A.akte.id, p_text: t })); toast(A.akte.status === 'rueckfrage' ? 'Antwort gesendet' : 'Nachricht gesendet'); viewAkte(A.akte.id); return; }
       if (f.id === 'fFrage') { var t2 = $('#frage').value.trim(); if (!t2) return; await stopTimer(); q(await sb.rpc('kanzlei_rueckfrage', { p_akte: A.akte.id, p_text: t2 })); toast('Nachricht an den Käufer gesendet'); viewFall(A.akte.id); return; }
       if (f.id === 'fUeb') {
         var name = $('#u_name').value.trim(), mail2 = $('#u_mail').value.trim(), obj = $('#u_obj').value.trim(), fehl = [];

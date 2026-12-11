@@ -5,7 +5,8 @@ window.OP_CONFIG = {
   kontakt: 's.ruppert@stratvell.net',
   // Ansprechpartner für Vertriebe im Pilotprogramm (Karte in „Ihre Käufer“)
   ansprechpartner: { name: 'Florian Mack', titel: 'Steuerberater', firma: 'Mack GmbH Steuerberatungsgesellschaft, Fulda', mail: 'fm@mack-steuerberater.de', bild: 'assets/team/florian-mack.jpg' },
-  textVersionMandat: 'mandat-anlagev-2026-11',
+  textVersionMandat: 'mandat-anlagev-2026-12',
+  korrekturPauschale: 49,
   // Verträge vor der ersten Nutzung bestätigen (assets/vertraege.js). Einschalten, wenn die Texte geprüft sind.
   vertraegePflicht: true,
   // Google Maps (3D-Luftbild der Wohnung). Leer = Funktion aus. Schlüssel in der Google Cloud auf
