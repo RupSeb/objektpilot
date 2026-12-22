@@ -718,7 +718,7 @@
     var a = A.akte; if (!a || !a.kanzlei_id || (S.profil || {}).rolle !== 'kaeufer' || ['freigegeben', 'abgeschlossen'].indexOf(a.status) < 0) return '';
     var schon = (A.msgs || []).filter(function (m) { return m.von_rolle === 'kaeufer' && m.text === FB_ANFRAGE; })[0];
     return schon ? '<p class="small" style="color:#fff">Angebot für den Antrag angefragt am ' + dDE(schon.created_at) + '. Die Kanzlei meldet sich bei Ihnen.</p>' :
-      '<div class="row"><button class="btn sec sm" type="button" data-act="fbAnfrage">Antrag von der Kanzlei stellen lassen</button></div><p class="small muted">Für den Antrag reichen die Daten zur Wohnung nicht aus. Die Kanzlei braucht auch Angaben zu Ihrem Arbeitslohn, zu weiteren Einkünften und Ausgaben und, falls Sie verheiratet sind, zu Ihrem Ehepartner. Das ist fast so viel wie bei einer kleinen Steuererklärung. Nach Ihrer Anfrage meldet sie sich mit ihren Fragen und einem Angebot.</p>';
+      '<div class="row"><button class="btn sec sm" type="button" data-act="fbAnfrage">Antrag von der Kanzlei stellen lassen</button></div><p class="small muted">Die Kanzlei übernimmt den Antrag gern für Sie. Beim Freibetrag zählt Ihre gesamte steuerliche Situation, deshalb fragt sie Sie dafür nach einigen weiteren Angaben, zum Beispiel zu Arbeitslohn, anderen Einkünften und Ehepartner. Danach bekommen Sie ein Angebot.</p>';
   }
   function ergebnisHtml(r, freigegeben) {
     var a = A.akte, sd = (A.daten && A.daten.stammdaten) || {};
