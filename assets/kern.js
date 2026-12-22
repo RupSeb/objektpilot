@@ -22,7 +22,7 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '0.2.5';
+  var VERSION = '0.2.6';
 
   /* ---------- Hilfen ---------- */
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
@@ -395,15 +395,15 @@
     if (o.nutzung === 'ferienwohnung' || o.nutzung === 'fewo' || o.ferienwohnung) s.push('Ferienwohnung (Anlage V-FeWo)');
     if (o.nutzung === 'kurzfristig' || o.kurzfristig) s.push('kurzfristige Vermietung');
     if (o.anAngehoerige) s.push('Vermietung an Angehörige (§ 21 Abs. 2 EStG)');
-    if (num(o.eigengenutztQm) > 0) s.push('teilweise Eigennutzung');
-    if (num(o.gewerbeQm) > 0) s.push('Gewerbe oder andere Räume');
+    if (num(o.eigengenutztQm) > 0 || o.teilEigengenutzt) s.push('teilweise Eigennutzung');
+    if (num(o.gewerbeQm) > 0 || o.gewerbe) s.push('Gewerbe oder andere Räume');
     if (o.ustOption) s.push('Umsatzsteuer-Option § 9 UStG');
     if (o.denkmal || o.sanierungsgebiet) s.push('Denkmal oder Sanierungsgebiet (§§ 7h, 7i EStG)');
     if (o.gemeinschaft) s.push('Grundstücksgemeinschaft (Anlage V-Sonstige)');
     if (e.art && e.art !== 'anschaffung') s.push('Erwerb durch ' + e.art);
-    if (e.veraeussertUebergang) s.push('Veräußerung im Jahr');
+    if (e.veraeussertUebergang || e.verkauft) s.push('Veräußerung im Jahr');
     var ort = num((i.miete || {}).ortsueblicheMieteMonat), kalt = num((i.miete || {}).kaltMonat);
-    if (ort > 0 && kalt > 0 && kalt < 0.66 * ort) s.push('verbilligte Vermietung unter 66% der ortsüblichen Miete');
+    if ((i.miete || {}).verbilligt === 'ja' || (ort > 0 && kalt > 0 && kalt < 0.66 * ort)) s.push('verbilligte Vermietung unter 66% der ortsüblichen Miete');
     return s;
   }
 
@@ -430,6 +430,7 @@
     /* Sonderfälle */
     var sf = sonderfaelle(i);
     sf.forEach(function (t, k) { hinweis('SF' + (k + 1), 'rot', 'Sonderfall, Kanzlei', t + '. Nicht im Festpreis-Standardfall, die Kanzlei rechnet und bepreist einzeln.'); });
+    if (miete.verbilligt === 'unklar') hinweis('P20', 'gelb', 'Miete mit der ortsüblichen Miete vergleichen', 'Der Eigentümer weiß nicht, ob die Miete ortsüblich ist. Unter 66% der ortsüblichen Miete sind Werbungskosten unter Umständen nur anteilig abziehbar.', '§ 21 Abs. 2 EStG');
 
     /* ---------- Kontoauszug (hat Vorrang vor Monatswerten und Mietverhältnissen) ---------- */
     var KV = null, kontoZinsen = 0;

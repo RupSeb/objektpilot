@@ -7,7 +7,7 @@
   if (!m) return;
   var WL = m[1] === 'hausverwaltung';
   var ROLLE = WL ? 'kaeufer' : m[1];
-  var KEY = 'op_demo_db_v4';
+  var KEY = 'op_demo_db_v5';
   var jetzt = function () { return new Date().toISOString(); };
   var tage = function (n) { var d = new Date(); d.setDate(d.getDate() + n); return d.toISOString(); };
   var nid = function () { return 'd' + Math.random().toString(36).slice(2, 10); };
@@ -20,7 +20,7 @@
     e.hausgeld = { monat: 290, ruecklageMonat: 35, verwaltungMonat: 30, umlagefaehigMonat: 150 }; e.personen = { grenzsteuersatz: 0.42 };
     return Object.assign(e, extra || {});
   }
-  var FC = { art: 'neubau', nutzung: 'dauer', eigentum: 'allein', wohnungen: '1', angestellt: 'ja', sonderfall: false };
+  var FC = { art: 'neubau', nutzung: 'dauer', eigentum: 'allein', wohnungen: '1', angestellt: 'ja', erwerb: 'kauf', verkauft: 'nein', raeume: 'ganz', guenstig: 'nein', sonderfall: false };
   var ALLE = { fallcheck: true, wohnung: true, miete: true, finanzierung: true, hausgeld: true, unterlagen: true, person: true };
 
   function startDaten() {
