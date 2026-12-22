@@ -7,6 +7,8 @@ window.OP_CONFIG = {
   ansprechpartner: { name: 'Florian Mack', titel: 'Steuerberater', firma: 'Mack GmbH Steuerberatungsgesellschaft, Fulda', mail: 'fm@mack-steuerberater.de', bild: 'assets/team/florian-mack.jpg' },
   textVersionMandat: 'mandat-anlagev-2026-12',
   korrekturPauschale: 49,
+  // DATEV-Export: am 22.12.2026 zurückgestellt, Beispieldatei der Kanzleien fehlt. true blendet ihn wieder ein.
+  datevExport: false,
   // Verträge vor der ersten Nutzung bestätigen (assets/vertraege.js). Einschalten, wenn die Texte geprüft sind.
   vertraegePflicht: true,
   // Google Maps (3D-Luftbild der Wohnung). Leer = Funktion aus. Schlüssel in der Google Cloud auf

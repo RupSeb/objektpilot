@@ -101,7 +101,7 @@
     function passt(r) { return f.every(function (x) { return (String(r[x[0]]) === String(x[1])) === x[2]; }); }
     function lauf() {
       DB[tab] = DB[tab] || [];
-      if (op === 'insert') { [].concat(last).forEach(function (p) { DB[tab].push(Object.assign({ id: nid(), created_at: jetzt() }, p, tab === 'dokument' ? { hochgeladen_von: ICH.id } : {})); }); sichern(); return null; }
+      if (op === 'insert') { var neu = [].concat(last).map(function (p) { return Object.assign({ id: nid(), created_at: jetzt() }, p, tab === 'dokument' ? { hochgeladen_von: ICH.id } : {}); }); DB[tab] = DB[tab].concat(neu); sichern(); return einzel ? kopie(neu[0]) : null; }
       if (op === 'update') { DB[tab].filter(passt).forEach(function (r) { Object.assign(r, kopie(last)); }); sichern(); return null; }
       if (op === 'delete') { DB[tab] = DB[tab].filter(function (r) { return !passt(r); }); sichern(); return null; }
       var d = sichtbar(tab).filter(passt).map(function (r) { return schmuecken(tab, r); });
