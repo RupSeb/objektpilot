@@ -804,7 +804,7 @@
   function datenpaketHtml() {
     var r = rechne(A.daten, A.akte.vz, []);
     return '<div class="note ok"><span class="ic" aria-hidden="true">✓</span><span><b>Ihr Datenpaket ist bereit</b>Geben Sie das PDF und die Unterlagen Ihrem Steuerberater. Die Werte sind vorbereitet, aber von keiner Kanzlei geprüft.</span></div>' +
-      (r ? ergebnisHtml(r, false) : '') +
+      (r ? ergebnisHtml(r, false) : '') + (fahrtenTabelle() ? '<section class="card pad stack">' + fahrtenTabelle() + '</section>' : '') +
       '<section class="card pad stack"><h2 class="h3">Ihre Unterlagen</h2>' + dokListe(A.docs, false) + '</section>' + folgejahrHtml();
   }
   function dokListe(docs, loeschen) {
@@ -862,6 +862,7 @@
     var cur = FK.steps[FK.i], ok = true;
     $$('[data-p]', cur).forEach(function (inp) { if (!pruefeFeld(inp, true).ok) ok = false; });
     if (cur.matches('fieldset') && fokusLeer(cur)) { toast('Bitte wählen Sie eine Antwort.', true); return; }
+    if (cur.matches('[data-fahrten]') && fahrtenPruefen()) { toast(fahrtenPruefen(), true); return; }
     if (!ok) { var e = cur.querySelector('[aria-invalid="true"]'); if (e) e.focus(); return; }
     if (FK.i >= FK.steps.length - 1) { var orig = $('[data-act="absWeiter"]'); if (orig) orig.click(); return; }
     FK.i++; fokusZeigen(true); window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1265,7 +1266,7 @@
     erhaltung: { dk: 'datum', t: 'Reparatur oder Instandhaltung', plus: '+ Weitere Rechnung', felder: [['bezeichnung', 'Was wurde gemacht?', 'text'], ['datum', 'Bezahlt am', 'date'], ['brutto', 'Rechnungsbetrag mit Umsatzsteuer', 'eur'], ['verteilenJahre', 'Abziehen', 'select', [['1', 'Sofort im Steuerjahr'], ['2', 'Verteilt auf 2 Jahre'], ['3', 'Verteilt auf 3 Jahre'], ['4', 'Verteilt auf 4 Jahre'], ['5', 'Verteilt auf 5 Jahre']], 'Größere Reparaturen können Sie auf zwei bis fünf Jahre verteilen. Die Kanzlei prüft, was sich lohnt.']] },
     wirtschaftsgueter: { dk: 'anschaffung', t: 'Möbel, Küche oder Geräte', plus: '+ Weiterer Gegenstand', felder: [['bezeichnung', 'Was haben Sie gekauft?', 'text'], ['anschaffung', 'Gekauft am', 'date'], ['brutto', 'Kaufpreis mit Umsatzsteuer', 'eur'], ['nutzungsdauer', 'Nutzungsdauer', 'num', null, 'Laut amtlicher AfA-Tabelle, zum Beispiel Einbauküche 10, Möbel 13 und Waschmaschine 10 Jahre. Bis 952 € mit Umsatzsteuer ziehen wir den Betrag sofort ab.']] }
   };
-  var SONST = [['fahrtkosten', 'Fahrten zur Wohnung', '30 Cent je gefahrenem Kilometer, zum Beispiel zur Übergabe oder zur Eigentümerversammlung. Notieren Sie Datum, Strecke und Anlass, falls das Finanzamt nachfragt.'], ['steuerberatung', 'Steuerberatung', 'Was Sie im Steuerjahr für die Steuerberatung zur Wohnung bezahlt haben.'], ['kontofuehrung', 'Kontoführung', 'Nur für ein Konto, das Sie für die Wohnung nutzen.'], ['rechtskosten', 'Anwalt und Gericht', 'Zum Beispiel wegen des Mietverhältnisses.'], ['sonstiges', 'Sonstige Kosten', 'Zum Beispiel Inserate für die Mietersuche, Porto oder der Beitrag zum Eigentümerverein.']];
+  var SONST = [['fahrtkosten', 'Fahrten zur Wohnung', ''], ['steuerberatung', 'Steuerberatung', 'Was Sie im Steuerjahr für die Steuerberatung zur Wohnung bezahlt haben.'], ['kontofuehrung', 'Kontoführung', 'Nur für ein Konto, das Sie für die Wohnung nutzen.'], ['rechtskosten', 'Anwalt und Gericht', 'Zum Beispiel wegen des Mietverhältnisses.'], ['sonstiges', 'Sonstige Kosten', 'Zum Beispiel Inserate für die Mietersuche, Porto oder der Beitrag zum Eigentümerverein.']];
   function listeIdx(l) {
     var arr = get(A.daten, 'eingabe.' + l) || [], dk = LISTEN[l].dk, idx = [];
     arr.forEach(function (x, k) { if (!x) return; var j = +String(x[dk] || '').slice(0, 4); if (!j || j >= A.akte.vz) idx.push(k); });
@@ -1273,7 +1274,58 @@
     return idx;
   }
   /* Belegpflicht (Termin vom 22.12.2026): Zu jeder Ausgabe gehört ein Beleg, weil die Kanzlei prüft und haftet.
-     Fahrten haben keine Rechnung, dafür genügt eine eigene Aufstellung. */
+     Fahrten haben keine Rechnung, dafür genügt eine eigene Aufstellung mit Datum, Strecke, Anlass und
+     Kosten (Marvin Bauer, 22.12.2026). Die Aufstellung entsteht im Formular, abgezogen werden nur vollständige Fahrten. */
+  var KM_SATZ = 0.3;
+  function fahrtenListe() { return (get(A.daten, 'eingabe.fahrten') || []).map(function (x, k) { return { x: x || {}, k: k }; }).filter(function (z) { return z.x.datum || z.x.anlass || z.x.mittel || z.x.km != null || z.x.ticket != null; }); }
+  function fahrtBetrag(x) { return x.mittel === 'auto' ? Math.round((+x.km || 0) * KM_SATZ * 100) / 100 : x.mittel === 'oepnv' ? +x.ticket || 0 : 0; }
+  function fahrtFehler(x) {
+    if (!x.datum) return 'das Datum'; if (!String(x.anlass || '').trim()) return 'der Anlass'; if (!x.mittel) return 'das Verkehrsmittel';
+    if (!(x.km > 0)) return 'die gefahrene Strecke'; if (x.mittel === 'oepnv' && !(x.ticket > 0)) return 'der Ticketpreis';
+    return '';
+  }
+  function fahrtZaehlt(x) { return !fahrtFehler(x) && String(x.datum).slice(0, 4) === String(A.akte.vz); }
+  function fahrtenSumme() { return Math.round(fahrtenListe().filter(function (z) { return fahrtZaehlt(z.x); }).reduce(function (s, z) { return s + fahrtBetrag(z.x); }, 0) * 100) / 100; }
+  function fahrtenRechnen() {
+    set(A.daten, 'eingabe.sonstige.fahrtkosten', fahrtenSumme() || null);
+    (get(A.daten, 'eingabe.fahrten') || []).forEach(function (x, k) {
+      var t = $('[data-field="eingabe.fahrten.' + k + '.ticket"]'), o = $('[data-fahrt="' + k + '"]');
+      if (t) t.hidden = (x || {}).mittel !== 'oepnv'; if (o) o.textContent = eur2(fahrtBetrag(x || {}));
+    });
+    var g = $('#fahrtSumme'); if (g) g.textContent = eur2(fahrtenSumme());
+  }
+  function fahrtenPruefen() {
+    var arr = get(A.daten, 'eingabe.fahrten') || [], text = '';
+    fahrtenListe().some(function (z) {
+      var f = fahrtFehler(z.x), nr = arr.length > 1 ? 'Bei Fahrt ' + (z.k + 1) : 'Bei Ihrer Fahrt';
+      if (f) text = nr + ' fehlt noch ' + f + '.'; else if (!fahrtZaehlt(z.x)) text = nr + ' liegt das Datum nicht im Steuerjahr ' + A.akte.vz + '.';
+      return !!text;
+    });
+    return text;
+  }
+  function fahrtenHtml() {
+    var arr = get(A.daten, 'eingabe.fahrten') || [], n = Math.max(1, arr.length), out = '';
+    for (var k = 0; k < n; k++) {
+      var x = arr[k] || {}, p = 'eingabe.fahrten.' + k + '.', id = 'fahrt' + k;
+      out += (n > 1 ? '<div class="row" style="grid-column:1/-1"><b>Fahrt ' + (k + 1) + '</b><span class="spacer"></span><button class="link small" type="button" data-act="fahrtWeg" data-i="' + k + '" aria-label="Fahrt ' + (k + 1) + ' entfernen">Entfernen</button></div>' : '') +
+        feldHtml({ p: p + 'datum', l: 'Datum', t: 'date', req: 1 }, A.daten, null, id + 'datum') +
+        feldHtml({ p: p + 'anlass', l: 'Anlass', t: 'text', req: 1, ac: 'off', h: 'Zum Beispiel Übergabe der Wohnung, Eigentümerversammlung, Besichtigung mit einem Mieter oder Termin mit einem Handwerker.' }, A.daten, null, id + 'anlass') +
+        feldHtml({ p: p + 'mittel', l: 'Verkehrsmittel', t: 'select', req: 1, opts: [['auto', 'Eigenes Auto'], ['oepnv', 'Bahn oder Bus']] }, A.daten, null, id + 'mittel') +
+        feldHtml({ p: p + 'km', l: 'Gefahrene Strecke', t: 'num', suf: 'km', req: 1, h: 'Die ganze Strecke, also Hin- und Rückfahrt zusammen. Beim eigenen Auto rechnen wir 30 Cent je Kilometer. Bei Bahn oder Bus genügt die ungefähre Entfernung.' }, A.daten, null, id + 'km') +
+        feldHtml({ p: p + 'ticket', l: 'Preis der Tickets', t: 'eur', req: 1, h: 'Hin- und Rückfahrt zusammen.' }, A.daten, null, id + 'ticket').replace('<div class="field"', '<div class="field"' + (x.mittel === 'oepnv' ? '' : ' hidden')) +
+        '<p class="small" style="grid-column:1/-1;margin:0">Kosten dieser Fahrt: <b data-fahrt="' + k + '">' + eur2(fahrtBetrag(x)) + '</b></p>';
+    }
+    return '<div class="grid2 gruppe" data-fahrten><p class="legend" style="grid-column:1/-1;margin:0">Fahrten zur Wohnung <span class="muted" style="font-weight:400">(freiwillig)</span></p>' +
+      '<p class="small muted" style="grid-column:1/-1;margin:0">Einen Beleg brauchen Sie hier nicht. Der Kanzlei genügt diese Aufstellung, wenn jede Fahrt vollständig eingetragen ist.</p>' + out +
+      '<div class="row" style="grid-column:1/-1">' + (n < 60 ? '<button class="btn sec sm" type="button" data-act="fahrtPlus">+ Weitere Fahrt</button>' : '') + (n > 1 ? '<span class="spacer"></span><span class="small">Alle Fahrten zusammen: <b id="fahrtSumme">' + eur2(fahrtenSumme()) + '</b></span>' : '') + '</div></div>';
+  }
+  function fahrtenTabelle() {
+    var fl = fahrtenListe().filter(function (z) { return fahrtZaehlt(z.x); }); if (!fl.length) return '';
+    fl.sort(function (a, b) { return a.x.datum < b.x.datum ? -1 : 1; });
+    return '<h3 class="h3">Aufstellung der Fahrten</h3><p class="small muted">Mit dem Auto 0,30 € je gefahrenem Kilometer, bei Bahn oder Bus der Ticketpreis.</p><div class="tw"><table><thead><tr><th>Datum</th><th>Anlass</th><th>Strecke</th><th class="r">Kosten</th></tr></thead><tbody>' + fl.map(function (z) {
+      return '<tr><td>' + dDE(z.x.datum) + '</td><td>' + esc(z.x.anlass) + '</td><td>' + nf2.format(z.x.km) + ' km mit ' + (z.x.mittel === 'auto' ? 'dem Auto' : 'Bahn oder Bus') + '</td><td class="r">' + eur2(fahrtBetrag(z.x)) + '</td></tr>';
+    }).join('') + '<tr><td colspan="3"><b>Summe</b></td><td class="r"><b>' + eur2(fahrtenSumme()) + '</b></td></tr></tbody></table></div>';
+  }
   function belegPfad(b) { return b.indexOf('sonstige.') === 0 ? 'eingabe.sonstigeBelege.' + b.slice(9) : 'eingabe.' + b + '.belege'; }
   function belegDocs(b) { var ids = get(A.daten, belegPfad(b)) || []; return A.docs.filter(function (d) { return ids.indexOf(d.id) >= 0; }); }
   function belegInhalt(b) {
@@ -1317,17 +1369,22 @@
     var n = (ko.bewegungen || []).filter(function (b) { return !b.dup && b.betrag < 0 && ['erhaltung', 'versicherung', 'grundsteuer', 'steuerberatung', 'verwaltung', 'hg_abrechnung'].indexOf(b.kat) >= 0 && Kern.konto.jahr(b, b.kat).jahr === A.akte.vz; }).length;
     return n ? '<p class="small muted">Aus dem Kontoauszug kommen dazu ' + n + (n === 1 ? ' Zahlung' : ' Zahlungen') + ' an Handwerker, Versicherung, Verwaltung und ähnliche Empfänger. Die Rechnungen dafür gehören unter „Weitere Unterlage“ zu den Unterlagen.</p>' : '';
   }
-  function belegeFehlen() { return ausgabenMitBeleg().filter(function (x) { return !x.ohne && !x.docs.length; }); }
+  function belegeFehlen() {
+    var f = ausgabenMitBeleg().filter(function (x) { return !x.docs.length && (!x.ohne || !fahrtenListe().length); });
+    // Eine halb ausgefüllte Fahrt zählt nicht mit, deshalb hier melden statt sie still wegzulassen
+    if (get(A.daten, 'eingabe.weitereKosten') === true && fahrtenPruefen()) f.push({ dok: 'Fahrten zur Wohnung: ' + fahrtenPruefen(), abs: 'hausgeld' });
+    return f;
+  }
   function belegeFehlenHtml() {
     var f = belegeFehlen(); if (!f.length) return '';
-    return '<div class="note warn" id="belegFehlt"><span><b>' + (f.length === 1 ? 'Ein Beleg fehlt noch' : f.length + ' Belege fehlen noch') + '</b>Die Kanzlei haftet für Ihre Anlage V und prüft deshalb jede Ausgabe anhand eines Belegs. Laden Sie die Belege hoch oder nehmen Sie die Ausgabe heraus, dann können Sie den Auftrag erteilen.' +
-      f.map(function (x) { return '<a class="link" style="display:block" href="#/akte/' + A.akte.id + '/' + x.abs + '">' + esc(x.dok || 'Beleg für ' + x.t) + ', ' + eur2(x.betrag) + (x.monat ? ' im Monat' : '') + '</a>'; }).join('') + '</span></div>';
+    return '<div class="note warn" id="belegFehlt"><span><b>' + (f.length === 1 ? 'Ein Nachweis fehlt noch' : f.length + ' Nachweise fehlen noch') + '</b>Die Kanzlei haftet für Ihre Anlage V und prüft deshalb jede Ausgabe anhand eines Belegs. Laden Sie die Belege hoch oder nehmen Sie die Ausgabe heraus, dann können Sie den Auftrag erteilen.' +
+      f.map(function (x) { return '<a class="link" style="display:block" href="#/akte/' + A.akte.id + '/' + x.abs + '">' + esc(x.dok || (x.ohne ? 'Aufstellung für ' : 'Beleg für ') + x.t) + (x.betrag ? ', ' + eur2(x.betrag) : '') + (x.monat ? ' im Monat' : '') + '</a>'; }).join('') + '</span></div>';
   }
   function belegeKanzleiHtml() {
     var a = ausgabenMitBeleg(); if (!a.length) return '';
     return '<section class="card pad stack" aria-labelledby="blk"><h2 class="h3" id="blk">Ausgaben und Belege</h2><div class="tw"><table><thead><tr><th>Ausgabe</th><th class="r">Betrag</th><th>Beleg</th></tr></thead><tbody>' + a.map(function (x) {
-      return '<tr><td>' + esc(x.t) + '</td><td class="r">' + eur2(x.betrag) + (x.monat ? ' im Monat' : '') + '</td><td>' + (x.docs.length ? x.docs.map(function (d) { return '<button class="link" type="button" data-act="dokOeffnen" data-pfad="' + esc(d.pfad) + '">' + esc(kurzName(d.dateiname)) + '</button>'; }).join('<br>') : x.ohne ? '<span class="muted">Eigene Aufstellung genügt</span>' : '<span class="chip c-warn">Fehlt</span>') + '</td></tr>';
-    }).join('') + '</tbody></table></div>' + kontoBelegHinweis() + '</section>';
+      return '<tr><td>' + esc(x.t) + '</td><td class="r">' + eur2(x.betrag) + (x.monat ? ' im Monat' : '') + '</td><td>' + (x.docs.length ? x.docs.map(function (d) { return '<button class="link" type="button" data-act="dokOeffnen" data-pfad="' + esc(d.pfad) + '">' + esc(kurzName(d.dateiname)) + '</button>'; }).join('<br>') : x.ohne ? (fahrtenListe().length ? '<span class="muted">Eigene Aufstellung, siehe unten</span>' : '<span class="chip c-warn">Aufstellung fehlt</span>') : '<span class="chip c-warn">Fehlt</span>') + '</td></tr>';
+    }).join('') + '</tbody></table></div>' + fahrtenTabelle() + kontoBelegHinweis() + '</section>';
   }
   function listeHtml(l) {
     var L = LISTEN[l], idx = listeIdx(l);
@@ -1341,13 +1398,13 @@
     var D = A.daten, w = get(D, 'eingabe.weitereKosten');
     var basis = F.hausgeld.map(function (f) { return feldHtml(f, D, D.vom_vertrieb); }).join('');
     var konto = (get(D, 'eingabe.konto.bewegungen') || []).length;
-    var frage = '<fieldset class="stack-s" style="border:0;padding:0;margin:0"><legend class="legend">Hatten Sie im Steuerjahr weitere Kosten für die Wohnung?</legend><p class="small muted" style="margin:0 0 6px">Zum Beispiel Reparaturen, Möbel, Fahrten zur Wohnung oder Steuerberatung. Zu jeder Ausgabe laden Sie einen Beleg hoch, weil die Kanzlei sie prüft und dafür haftet.' + (konto ? ' Zahlungen aus Ihrem Kontoauszug zählen wir schon mit, bitte nicht noch einmal eintragen.' : '') + '</p><div class="choice">' +
+    var frage = '<fieldset class="stack-s" style="border:0;padding:0;margin:0"><legend class="legend">Hatten Sie im Steuerjahr weitere Kosten für die Wohnung?</legend><p class="small muted" style="margin:0 0 6px">Zum Beispiel Reparaturen, Möbel, Fahrten zur Wohnung oder Steuerberatung. Zu jeder Ausgabe laden Sie einen Beleg hoch, weil die Kanzlei sie prüft und dafür haftet. Für Fahrten genügt eine Aufstellung, die Sie gleich hier ausfüllen.' + (konto ? ' Zahlungen aus Ihrem Kontoauszug zählen wir schon mit, bitte nicht noch einmal eintragen.' : '') + '</p><div class="choice">' +
       '<button type="button" data-act="wk" data-v="nein" aria-pressed="' + (w === false) + '">Nein</button><button type="button" data-act="wk" data-v="ja" aria-pressed="' + (w === true) + '">Ja</button></div></fieldset>';
     if (w !== true) return '<div class="stack">' + basis + frage + '</div>';
     var sonst = '<div class="grid2 gruppe"><p class="legend" style="grid-column:1/-1;margin:0">Weitere Werbungskosten im Steuerjahr <span class="muted" style="font-weight:400">(freiwillig)</span></p>' +
-      SONST.map(function (x) { return feldHtml({ p: 'eingabe.sonstige.' + x[0], l: x[1], t: 'eur', h: x[2] }, D, null, 'so' + x[0]); }).join('') +
+      SONST.filter(function (x) { return x[0] !== 'fahrtkosten'; }).map(function (x) { return feldHtml({ p: 'eingabe.sonstige.' + x[0], l: x[1], t: 'eur', h: x[2] }, D, null, 'so' + x[0]); }).join('') +
       SONST.filter(function (x) { return x[0] !== 'fahrtkosten'; }).map(function (x) { return belegHtml('sonstige.' + x[0], 'Beleg für ' + x[1], !(get(D, 'eingabe.sonstige.' + x[0]) > 0)); }).join('') + '</div>';
-    return '<div class="stack">' + basis + frage + listeHtml('erhaltung') + listeHtml('wirtschaftsgueter') + sonst + '</div>';
+    return '<div class="stack">' + basis + frage + listeHtml('erhaltung') + listeHtml('wirtschaftsgueter') + fahrtenHtml() + sonst + '</div>';
   }
   function kostenNeuZeichnen(ziel) {
     $('#fAbs').innerHTML = kostenHtml(); $$('.fsegs').forEach(function (x) { x.remove(); });
@@ -1358,7 +1415,7 @@
     if (get(A.daten, 'eingabe.weitereKosten') !== true) return '';
     var fehlt = [];
     Object.keys(LISTEN).forEach(function (l) { listeIdx(l).forEach(function (k) { var x = get(A.daten, 'eingabe.' + l + '.' + k); if (x && x.brutto && !x[LISTEN[l].dk]) fehlt.push(LISTEN[l].t); }); });
-    return fehlt.length ? 'Bitte tragen Sie bei jeder Rechnung und jedem Gegenstand das Datum ein.' : '';
+    return fehlt.length ? 'Bitte tragen Sie bei jeder Rechnung und jedem Gegenstand das Datum ein.' : fahrtenPruefen();
   }
   function mieteNeuZeichnen(ziel) {
     $('#fAbs').innerHTML = mieteHtml(); $$('.fsegs').forEach(function (x) { x.remove(); });
@@ -1476,7 +1533,7 @@
   /* Folgejahr */
   function folgejahrEingabe(alt, altVz) {
     var e = clone(alt), nvz = altVz + 1;
-    delete e.konto; delete e.kostenDirekt; delete e.sonstige; delete e.sonstigeBelege;
+    delete e.konto; delete e.kostenDirekt; delete e.sonstige; delete e.sonstigeBelege; delete e.fahrten;
     var m = e.miete || {};
     delete e.weitereKosten;
     if (e.erwerb) delete e.erwerb.veraeussertUebergang;
@@ -1981,9 +2038,16 @@
         var jaK = b.dataset.v === 'ja'; set(A.daten, 'eingabe.weitereKosten', jaK);
         if (!jaK) {
           Object.keys(LISTEN).forEach(function (l) { var arr = get(A.daten, 'eingabe.' + l); if (Array.isArray(arr)) set(A.daten, 'eingabe.' + l, arr.filter(function (x) { if (!x) return false; var j = +String(x[LISTEN[l].dk] || '').slice(0, 4); return j && j < A.akte.vz; })); });
-          set(A.daten, 'eingabe.sonstige', {}); set(A.daten, 'eingabe.sonstigeBelege', {});
+          set(A.daten, 'eingabe.sonstige', {}); set(A.daten, 'eingabe.sonstigeBelege', {}); set(A.daten, 'eingabe.fahrten', []);
         }
         speichern(); kostenNeuZeichnen(F.hausgeld.length + (jaK ? 1 : 0)); return;
+      }
+      if (act === 'fahrtPlus' || act === 'fahrtWeg') {
+        var fa = (get(A.daten, 'eingabe.fahrten') || []).slice(); if (!fa.length) fa.push({});
+        if (act === 'fahrtPlus') fa.push({}); else fa.splice(+b.dataset.i, 1);
+        set(A.daten, 'eingabe.fahrten', fa); fahrtenRechnen(); speichern();
+        kostenNeuZeichnen(F.hausgeld.length + 1 + listeIdx('erhaltung').length + listeIdx('wirtschaftsgueter').length);
+        var ff = $('#f_fahrt' + (fa.length - 1) + 'datum'); if (ff) { ff.focus({ preventScroll: true }); ff.scrollIntoView({ block: 'center' }); } return;
       }
       if (act === 'listePlus') {
         var ll = b.dataset.l, ix = listeIdx(ll), last = ix[ix.length - 1];
@@ -2118,6 +2182,7 @@
     if (t.matches('#fAbs [data-p], #fKorr [data-p]')) {
       var r = pruefeFeld(t, false);
       if (r.ok) { set(A.daten, t.dataset.p, r.v); if (t.closest('#fKorr')) korrSpeichern(); else speichern();
+        if (t.dataset.p.indexOf('eingabe.fahrten.') === 0) fahrtenRechnen();
         if (t.dataset.p.indexOf('eingabe.sonstige.') === 0) { var bz = $('[data-beleg="' + t.dataset.p.slice(8) + '"]'); if (bz) bz.hidden = !(r.v > 0); } }
     }
     if (t.matches('#fUeb [data-p]')) { var r2 = pruefeFeld(t, false); if (r2.ok) set(VNEU, t.dataset.p, r2.v); }
@@ -2135,6 +2200,7 @@
     try {
       if (t.matches('#fVR select[data-p]')) { set(VR, t.dataset.p, t.value || null); vrAktualisieren(); return; }
       if (t.matches('select[data-p]')) { var r = pruefeFeld(t, false); if (t.closest('#fUeb')) set(VNEU, t.dataset.p, r.v); else { set(A.daten, t.dataset.p, r.v); if (t.closest('#fKorr')) korrSpeichern(); else speichern();
+        if (t.dataset.p.indexOf('eingabe.fahrten.') === 0) fahrtenRechnen();
         if (t.dataset.p.indexOf('eingabe.sonstige.') === 0) { var bz = $('[data-beleg="' + t.dataset.p.slice(8) + '"]'); if (bz) bz.hidden = !(r.v > 0); } } }
       if (t.matches('[data-act="belegUp"]')) {
         var bu = t.dataset.b, bn = await hochladen(t.files, 'sonstiges', 'kaeufer', A.akte.id);

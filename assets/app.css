@@ -49,7 +49,7 @@ p{margin:0}
 .tiny{font-size:12.5px;color:var(--muted)}
 .stack{display:flex;flex-direction:column;gap:18px}
 .stack-s{display:flex;flex-direction:column;gap:8px}
-[data-beleg][hidden]{display:none}
+[data-beleg][hidden],[data-fahrten] .field[hidden]{display:none}
 .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .spacer{flex:1}
 
@@ -530,6 +530,7 @@ details.help[open] summary::before{transform:rotate(45deg)}
 .fsegs .fseg:first-child:hover .fseg-tip,.fsegs .fseg:first-child:focus-visible .fseg-tip{transform:translate(0,0)}
 .fsegs .fseg:last-child .fseg-tip{left:auto;right:0;transform:translate(0,4px)}
 .fsegs .fseg:last-child:hover .fseg-tip,.fsegs .fseg:last-child:focus-visible .fseg-tip{transform:translate(0,0)}
+@media (max-width:720px){.fsegs .fseg .fseg-tip{display:none}}
 /* Zur Übersicht in der unteren Leiste */
 .savebar .zur-uebersicht{display:inline-flex;align-items:center;gap:8px}
 .savebar .zur-uebersicht .ico{width:18px;height:18px}
