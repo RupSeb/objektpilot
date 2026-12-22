@@ -22,7 +22,7 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '0.2.4';
+  var VERSION = '0.2.5';
 
   /* ---------- Hilfen ---------- */
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
@@ -631,18 +631,25 @@
     }
 
     /* ---------- AfA bewegliche Wirtschaftsgüter ---------- */
-    var wgSumme = 0, wgVJ = 0, gwgSofort = 0, wgText = [];
+    var wgSumme = 0, wgVJ = 0, kleinSofort = 0, wgNeu = false, wgText = [];
     (i.inventar || []).forEach(function (w) {
       var ak = num(w.ak), d = parseDatum(w.anschaffung) || ueb;
       if (!ak || !d) return;
-      if ((w.netto != null ? num(w.netto) : ak) <= 800 && !w.imKaufpreis) { if (d.j === vz) gwgSofort += ak; return; }
+      /* Termin mit Marvin 10.12.2026: über 250 bis 800 € netto sofort in Zeile 42, bis 250 € netto in Zeile 80 (§ 6 Abs. 2 EStG) */
+      var netto = w.netto != null ? num(w.netto) : ak;
+      if (netto <= 800 && !w.imKaufpreis) {
+        if (netto <= 250) { if (d.j === vz) kleinSofort += ak; return; }
+        if (d.j === vz) { wgSumme += ak; wgNeu = true; wgText.push((w.bezeichnung || 'Inventar') + ' ' + eur(ak) + ', sofort abgezogen (GWG)'); }
+        if (d.j === vz - 1) wgVJ += ak;
+        return;
+      }
+      if (d.j === vz) wgNeu = true;
       var v = wgVerlauf({ ak: ak, anschaffung: (d.j + '-' + d.m + '-' + d.t), nutzungsdauer: w.nutzungsdauer }, vz);
       var jr = v.filter(function (r) { return r.jahr === vz; })[0];
       var vjr = v.filter(function (r) { return r.jahr === vz - 1; })[0];
       if (vjr) wgVJ += vjr.afa;
       if (jr) { wgSumme += jr.afa; wgText.push((w.bezeichnung || 'Inventar') + ' ' + eur(ak) + ', ' + (num(w.nutzungsdauer) || 10) + ' Jahre, Restwert ' + eur(jr.restwert)); }
     });
-    var wgNeu = (i.inventar || []).some(function (w) { var d = parseDatum(w.anschaffung) || ueb; return d && d.j === vz; });
     var z42 = zeile('42', 'AfA bewegliche Wirtschaftsgüter', werbung(wgSumme), 'W', wgText.join(', '), 'Kaufvertrag, Kaufbelege', { schluessel: (wgNeu || werbung(wgVJ) !== werbung(wgSumme)) ? 2 : 1 });
     zeile('45', 'AfA bewegliche Wirtschaftsgüter, abzugsfähig', z42.betrag, 'S', 'Zeile 42');
 
@@ -726,8 +733,8 @@
     if (hgRL > 0) hinweis('P05', 'info', 'Rücklage herausgerechnet', 'Zuführung zur Erhaltungsrücklage ' + eur(hgRL) + ' ist erst bei Verwendung abziehbar.', '§ 11 Abs. 2 EStG, BFH zur Erhaltungsrücklage');
     if (uml > 0 && umlagef === 0) hinweis('P21', 'gelb', 'Umlagen ohne umgelegte Kosten', 'Der Mieter zahlt Nebenkosten, es sind aber keine umlagefähigen Kosten erfasst. Hausgeldaufteilung prüfen.', '');
 
-    var sonstSumme = gwgSofort + ['steuerberatung', 'fahrtkosten', 'kontofuehrung', 'rechtskosten', 'sonstiges'].reduce(function (s, k) { return s + num(sonst[k]); }, 0);
-    var z80 = zeile('80', 'Sonstige Kosten', werbung(sonstSumme), 'W', [gwgSofort ? 'GWG ' + eur(gwgSofort) : ''].concat([['steuerberatung', 'Steuerberatung'], ['fahrtkosten', 'Fahrten'], ['kontofuehrung', 'Kontoführung'], ['rechtskosten', 'Rechtskosten'], ['sonstiges', 'Sonstiges']].map(function (x) { return num(sonst[x[0]]) ? x[1] + ' ' + eur(num(sonst[x[0]])) : ''; })).filter(Boolean).join(', '), 'Belege');
+    var sonstSumme = kleinSofort + ['steuerberatung', 'fahrtkosten', 'kontofuehrung', 'rechtskosten', 'sonstiges'].reduce(function (s, k) { return s + num(sonst[k]); }, 0);
+    var z80 = zeile('80', 'Sonstige Kosten', werbung(sonstSumme), 'W', [kleinSofort ? 'Kleinbeträge bis 250 € netto ' + eur(kleinSofort) : ''].concat([['steuerberatung', 'Steuerberatung'], ['fahrtkosten', 'Fahrten'], ['kontofuehrung', 'Kontoführung'], ['rechtskosten', 'Rechtskosten'], ['sonstiges', 'Sonstiges']].map(function (x) { return num(sonst[x[0]]) ? x[1] + ' ' + eur(num(sonst[x[0]])) : ''; })).filter(Boolean).join(', '), 'Belege');
     zeile('82', 'Sonstige Kosten, abzugsfähig', z80.betrag, 'S', 'Zeile 80');
 
     var wk = afaGeb + z42.betrag + z46.betrag + z49.betrag + z55.betrag + z58.betrag + vjSum + z73.betrag + z76.betrag + z80.betrag;
